@@ -350,10 +350,12 @@ struct RoutingContext {
 						if (*i != NULL) {
 							SHARED_PTR<RouteDataObject> o;
 							o.reset(*i);
+							bool closed = false;
 							if (conditionalTime != 0) {
 								o->processConditionalTags(conditionalTimeStr);
+								closed = o->isClosedByOpeningHours(conditionalTimeStr);
 							}
-							if (acceptLine(o)) {
+							if (!closed && acceptLine(o)) {
 								if (excludedIds.find(o->getId()) == excludedIds.end()) {
 									if (!points.empty() && !config->router->checkAllowPrivateNeeded) {
 										connectPoint(subregions[j], o, points);

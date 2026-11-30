@@ -476,6 +476,12 @@ struct RouteDataObject {
 
 	void processConditionalTags(const tm& time);
 
+	// A ferry keeps its schedule in opening_hours=* (https://wiki.openstreetmap.org/wiki/Tag:route=ferry),
+	// not in access:conditional. When the ferry is not running it is closed for every mode, so this check is
+	// done apart from the access rules, where foot=yes / bicycle=yes would keep it open.
+	// Unparsed values keep the ferry open.
+	bool isClosedByOpeningHours(const tm& time) const;
+
    #ifdef _IOS_BUILD
 	inline string transliterate(const string& s) {
 		QString transliterateName = OsmAnd::ICU::transliterateToLatin(QString::fromStdString(s));
