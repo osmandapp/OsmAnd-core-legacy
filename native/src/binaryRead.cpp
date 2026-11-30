@@ -208,6 +208,35 @@ void RouteDataObject::processConditionalTags(const tm& time) {
 	}
 }
 
+bool RouteDataObject::isClosedByOpeningHours(const tm& time) const {
+	const string* openingHours = nullptr;
+	for (auto it = names.begin(); it != names.end(); ++it) {
+		uint32_t k = it->first;
+		if (region->routeEncodingRules.size() > k && region->routeEncodingRules[k].getTag() == "opening_hours") {
+			openingHours = &it->second;
+			break;
+		}
+	}
+	if (openingHours == nullptr || openingHours->empty()) {
+		return false;
+	}
+	bool ferry = false;
+	for (auto k : types) {
+		if (region->routeEncodingRules.size() > k) {
+			auto& r = region->routeEncodingRules[k];
+			if (r.getTag() == "route" && r.getValue() == "ferry") {
+				ferry = true;
+				break;
+			}
+		}
+	}
+	if (!ferry) {
+		return false;
+	}
+	const auto hours = OpeningHoursParser::parseOpenedHours(*openingHours);
+	return hours != nullptr && !hours->isOpenedForTime(time);
+}
+
 bool RouteDataObject::tunnel() {
 	auto sz = types.size();
 	for (int i = 0; i < sz; i++) {
