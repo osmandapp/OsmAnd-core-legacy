@@ -725,7 +725,7 @@ UNORDERED_map<int64_t, NetworkDBPoint *> HHRoutePlanner::initStart(const SHARED_
 					SHARED_PTR<RouteSegmentPoint> road =
 						RoutePlannerFrontEnd::calcPreciseRouteSegmentPoint(o->getRoad(), x, y);
 					if (road) {
-						o->distanceFromStart += calculatePreciseStartTime(hctx->rctx, road->preciseX, road->preciseY, o);
+						o->distanceFromStart += calculatePreciseStartTime(hctx->rctx, road->preciseX, road->preciseY, o, reverse);
 					}
 				} else {
 					float obstacle = hctx->rctx->config->router->defineRoutingObstacle(
@@ -733,7 +733,7 @@ UNORDERED_map<int64_t, NetworkDBPoint *> HHRoutePlanner::initStart(const SHARED_
 					if (obstacle < 0) {
 						continue;
 					}
-					o->distanceFromStart += calcRoutingSegmentTimeOnlyDist(hctx->rctx->config->router, o) / 2 + obstacle;
+					o->distanceFromStart += calcRoutingSegmentTimeOnlyDist(hctx->rctx->config->router, o, reverse) / 2 + obstacle;
 					pnt = it->second;
 				}
 				if (pnt->rt(reverse)->rtCost != 0) {
