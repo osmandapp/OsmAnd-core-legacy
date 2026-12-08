@@ -140,6 +140,15 @@ void TransportRoutePlanner::prepareResults(unique_ptr<TransportRoutingContext>& 
 	}
 }
 
+static bool isClosedByOpeningHours(unique_ptr<TransportRoutingContext>& ctx, SHARED_PTR<TransportRoute>& route,
+								   double secondsFromStart) {
+	if (ctx->cfg->departureTime <= 0) {
+		return false;
+	}
+	time_t boardingTime = (time_t)(ctx->cfg->departureTime / 1000 + (int64_t)secondsFromStart);
+	return route->isClosedByOpeningHours(localtime(boardingTime));
+}
+
 void TransportRoutePlanner::buildTransportRoute(unique_ptr<TransportRoutingContext>& ctx,
 												vector<SHARED_PTR<TransportRouteResult>>& res) {
 	long nonce = 0;
@@ -171,6 +180,9 @@ void TransportRoutePlanner::buildTransportRoute(unique_ptr<TransportRoutingConte
 	for (SHARED_PTR<TransportRouteSegment>& r : startStops) {
 		r->walkDist = getDistance(r->getLocationLat(), r->getLocationLon(), ctx->startLat, ctx->startLon);
 		r->distFromStart = r->walkDist / ctx->cfg->walkSpeed;
+		if (isClosedByOpeningHours(ctx, r->road, r->distFromStart)) {
+			continue;
+		}
 		if (TRACE_ONBOARD_ID != 0)
 		{
 			OsmAndObfConstants::osmand_id_t id = OsmAndObfConstants::getOsmIdFromBinaryMapObjectId(r->road->id);
@@ -291,6 +303,9 @@ void TransportRoutePlanner::buildTransportRoute(unique_ptr<TransportRoutingConte
 					double walkTime = nextSegment->walkDist / ctx->cfg->walkSpeed +
 						ctx->cfg->getChangeTime(segment->road->getType(), sgm->road->getType());
 					nextSegment->distFromStart = segment->distFromStart + travelTime + walkTime;
+					if (isClosedByOpeningHours(ctx, sgm->road, nextSegment->distFromStart)) {
+						continue;
+					}
 					nextSegment->nonce = nonce++;
 					if (ctx->cfg->useSchedule) {
 						int tm = (sgm->departureTime - ctx->cfg->scheduleTimeOfDay) * 10;

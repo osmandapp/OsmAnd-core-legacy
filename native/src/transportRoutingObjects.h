@@ -3,6 +3,7 @@
 #include "CommonCollections.h"
 #include "boost/functional/hash.hpp"
 #include "commonOsmAndCore.h"
+#include "openingHoursParser.h"
 
 #define SAME_STOP 40
 const static string MISSING_STOP_NAME = "#Missing Stop";
@@ -139,7 +140,10 @@ struct TransportRoute : public MapObject {
 
 	int intervalInSeconds; // -1
 	const std::string INTERVAL_KEY = "interval";
+	const std::string OPENING_HOURS_KEY = "opening_hours";
 	UNORDERED_map<std::string, std::string> tags;
+	std::shared_ptr<OpeningHoursParser::OpeningHours> openingHours;
+	bool openingHoursParsed = false;
 
 	TransportRoute();
 	TransportRoute(SHARED_PTR<TransportRoute>& base, vector<SHARED_PTR<TransportStop>>& cforwardStops, vector<SHARED_PTR<Way>>& cforwardWays);
@@ -160,6 +164,9 @@ struct TransportRoute : public MapObject {
 	int parseIntervalTagToSeconds(const std::string& interval);
 	void addTag(const std::string& key, const std::string& value);
 	void setTags(UNORDERED_map<std::string, std::string> newTags);
+	// true if the route has opening_hours=* and does not run at the given time.
+	// Routes without opening_hours or with values that cannot be parsed are always open.
+	bool isClosedByOpeningHours(const tm& time);
 };
 
 
