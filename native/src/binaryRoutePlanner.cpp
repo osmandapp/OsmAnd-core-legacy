@@ -144,13 +144,16 @@ long calculateSizeOfSearchMaps(SEGMENTS_QUEUE& graphDirectSegments, SEGMENTS_QUE
 	return sz;
 }
 
-float calcRoutingSegmentTimeOnlyDist(const SHARED_PTR<GeneralRouter>& router, const SHARED_PTR<RouteSegment>& segment) {
+float calcRoutingSegmentTimeOnlyDist(const SHARED_PTR<GeneralRouter>& router, const SHARED_PTR<RouteSegment>& segment,
+									 bool reverseWaySearch) {
 	int prevX = segment->road->getPoint31XTile(segment->getSegmentStart());
 	int prevY = segment->road->getPoint31YTile(segment->getSegmentStart());
 	int x = segment->road->getPoint31XTile(segment->getSegmentEnd());
 	int y = segment->road->getPoint31YTile(segment->getSegmentEnd());
-	float priority = router->defineSpeedPriority(segment->road, segment->isPositive());
-	float speed = (router->defineRoutingSpeed(segment->road, segment->isPositive()) * priority);
+	// reverse search walks segments against the direction of travel
+	bool forward = segment->isPositive() != reverseWaySearch;
+	float priority = router->defineSpeedPriority(segment->road, forward);
+	float speed = (router->defineRoutingSpeed(segment->road, forward) * priority);
 	if (speed == 0) {
 		speed = router->getDefaultSpeed() * priority;
 	}
@@ -162,9 +165,10 @@ float calcRoutingSegmentTimeOnlyDist(const SHARED_PTR<GeneralRouter>& router, co
 	return distOnRoadToPass / speed;
 }
 
-float calculatePreciseStartTime(const RoutingContext* ctx, int projX, int projY, const SHARED_PTR<RouteSegment>& seg) {
+float calculatePreciseStartTime(const RoutingContext* ctx, int projX, int projY, const SHARED_PTR<RouteSegment>& seg,
+								bool reverseWaySearch) {
 	// compensate first segment difference to mid point (length) https://github.com/osmandapp/OsmAnd/issues/14148
-	double fullTime = calcRoutingSegmentTimeOnlyDist(ctx->config->router, seg);
+	double fullTime = calcRoutingSegmentTimeOnlyDist(ctx->config->router, seg, reverseWaySearch);
 	double full = squareRootDist(seg->getStartPointX(), seg->getStartPointY(), seg->getEndPointX(), seg->getEndPointY()) + 0.01; // avoid div 0
 	double fromStart = squareRootDist(projX, projY, seg->getStartPointX(), seg->getStartPointY());
 	float dist = (float) (fromStart / full * fullTime);
@@ -221,7 +225,7 @@ SHARED_PTR<RouteSegment> initEdgeSegment(RoutingContext* ctx, SHARED_PTR<RouteSe
 		return nullptr;
 	}
 	seg->parentRoute = createNullRouteSegment();
-	float dist = -calculatePreciseStartTime(ctx, pnt->preciseX, pnt->preciseY, seg);
+	float dist = -calculatePreciseStartTime(ctx, pnt->preciseX, pnt->preciseY, seg, reverseSearchWay);
 	// full segment length will be added on first visit
 	seg->distanceFromStart = dist;
 
@@ -620,7 +624,7 @@ double calculateRouteSegmentTime(RoutingContext* ctx, bool reverseWaySearch, SHA
 	short prevSegmentInd = !reverseWaySearch ? segment->getSegmentStart() : segment->getSegmentEnd();
 
 	// calculate point and try to load neighbor ways if they are not loaded
-	double distTimeOnRoadToPass = calcRoutingSegmentTimeOnlyDist(ctx->config->router, segment);
+	double distTimeOnRoadToPass = calcRoutingSegmentTimeOnlyDist(ctx->config->router, segment, reverseWaySearch);
 	// calculate possible obstacle plus time
 	double obstacle = 0;
 	if (segment->distanceFromStart >= 0 || !reverseWaySearch) { // ignore last point for reverse
