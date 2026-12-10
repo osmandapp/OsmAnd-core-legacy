@@ -78,6 +78,89 @@ int64_t getPoint(const SHARED_PTR<RouteDataObject>& road, int pointInd) {
     return (((int64_t) road->pointsX[pointInd]) << 31) + (int64_t) road->pointsY[pointInd];
 }
 
+// multi-via restriction way copies
+const string VIA_COPY_TAG = "osmand_via_copy";
+
+bool isViaCopy(const SHARED_PTR<RouteDataObject>& road) {
+    return road->getValue(VIA_COPY_TAG) == "yes";
+}
+
+// real road from (x, y) to b
+SHARED_PTR<RouteSegmentResult> findRealRoad(RoutingContext* ctx, int x, int y, int64_t b) {
+    for (auto& s : ctx->loadRouteSegment(x, y)) {
+        if (isViaCopy(s->road)) {
+            continue;
+        }
+        int oneWay = ctx->config->router->isOneWay(s->road);
+        for (int k = 0; k < s->road->getPointsLength(); k++) {
+            bool allowed = k > s->getSegmentStart() ? oneWay >= 0 : oneWay <= 0;
+            if (allowed && getPoint(s->road, k) == b) {
+                return std::make_shared<RouteSegmentResult>(s->road, s->getSegmentStart(), k);
+            }
+        }
+    }
+    return nullptr;
+}
+
+// real roads for the copies [from, n), P is extended to j0
+vector<SHARED_PTR<RouteSegmentResult>> realPath(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult>>& result, int from, int n) {
+    auto p = result[from - 1];
+    auto pr = p->object;
+    int direction = p->isForwardDirection() ? 1 : -1;
+    int j0 = p->getEndPointIndex() + direction;
+    if (n == result.size() || isViaCopy(pr) || j0 < 0 || j0 >= pr->getPointsLength()) {
+        return {};
+    }
+    vector<SHARED_PTR<RouteSegmentResult>> real;
+    int x = pr->pointsX[j0];
+    int y = pr->pointsY[j0];
+    float time = 0;
+    for (int k = from; k < n; k++) {
+        time += result[k]->routingTime;
+        auto c = result[k]->object;
+        int64_t end = getPoint(c, c->getPointsLength() - 1);
+        auto next = result[k + 1];
+        int64_t nextPoint = getPoint(next->object, next->getStartPointIndex());
+        // skip lead to the next copy
+        if (isViaCopy(next->object) && end == nextPoint) {
+            continue;
+        }
+        auto v = findRealRoad(ctx, x, y, end);
+        if (!v) {
+            return {};
+        }
+        real.push_back(v);
+        x = v->getEndPointX();
+        y = v->getEndPointY();
+    }
+    auto after = result[n];
+    if (x != after->getStartPointX() || y != after->getStartPointY()) {
+        return {};
+    }
+    p->setEndPointIndex(j0);
+    real[0]->routingTime = time;
+    return real;
+}
+
+// replace via copies with real roads
+void straightenViaCopies(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult>>& result) {
+    for (int i = 1; i < result.size(); i++) {
+        if (!isViaCopy(result[i]->object)) {
+            continue;
+        }
+        int n = i + 1;
+        while (n < result.size() && isViaCopy(result[n]->object)) {
+            n++;
+        }
+        auto real = realPath(ctx, result, i, n);
+        if (!real.empty()) {
+            result.erase(result.begin() + i, result.begin() + n);
+            result.insert(result.begin() + i, real.begin(), real.end());
+            i += real.size() - 1;
+        }
+    }
+}
+
 bool isMotorway(const SHARED_PTR<RouteSegmentResult>& s) {
     string h = s->object->getHighway();
     return "motorway" == h || "motorway_link" == h  || "trunk" == h || "trunk_link" == h;
@@ -130,7 +213,8 @@ void validateAllPointsConnected(vector<SHARED_PTR<RouteSegmentResult> >& result)
 
 // try to attach all segments except with current id
 void attachSegments(RoutingContext* ctx, const SHARED_PTR<RouteSegment>& routeSegment, const SHARED_PTR<RouteDataObject>& road, const SHARED_PTR<RouteSegmentResult>& rr, int64_t previousRoadId, int pointInd, int64_t prevL, int64_t nextL) {
-    if (routeSegment->road->getId() != road->getId() && routeSegment->road->getId() != previousRoadId) {
+    if (routeSegment->road->getId() != road->getId() && routeSegment->road->getId() != previousRoadId
+            && !isViaCopy(routeSegment->road)) {
         auto addRoad = routeSegment->road;
         //checkAndInitRouteRegion(ctx, addRoad); ? TODO
         // Future: restrictions can be considered as well
@@ -2290,6 +2374,7 @@ void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
 }
 
 vector<SHARED_PTR<RouteSegmentResult> > prepareResult(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
+	straightenViaCopies(ctx, result);
 	combineWayPointsForAreaRouting(ctx, result);
 	validateAllPointsConnected(result);
 	splitRoadsAndAttachRoadSegments(ctx, result);

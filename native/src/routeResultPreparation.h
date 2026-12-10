@@ -18,6 +18,7 @@ bool segmentLineBelongsToPolygon(CombineAreaRoutePoint& p, CombineAreaRoutePoint
                                  vector<CombineAreaRoutePoint>& originalWay);
 void simplifyAreaRouteWay(vector<CombineAreaRoutePoint>& routeWay, vector<CombineAreaRoutePoint>& originalWay);
 void combineWayPointsForAreaRouting(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result);
+void straightenViaCopies(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result);
 
 void printResults(RoutingContext* ctx, int startX, int startY, int endX, int endY, vector<SHARED_PTR<RouteSegmentResult> >& result);
 vector<SHARED_PTR<RouteSegmentResult> > prepareResult(RoutingContext* ctx, SHARED_PTR<FinalRouteSegment> finalSegment);
