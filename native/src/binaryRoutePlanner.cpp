@@ -8,6 +8,7 @@
 #include "binaryRead.h"
 #include "routePlannerFrontEnd.h"
 #include "routingContext.h"
+#include "routeResultPreparation.h"
 
 //	static bool PRINT_TO_CONSOLE_ROUTE_INFORMATION_TO_TEST = true;
 
@@ -1089,6 +1090,8 @@ void addRouteSegmentToResult(vector<SHARED_PTR<RouteSegmentResult>>& result, con
 }
 
 void attachConnectedRoads(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult>>& res) {
+	// attach to real roads, not via copies
+	straightenViaCopies(ctx, res);
 	for (auto it : res) {
 		bool plus = it->getStartPointIndex() < it->getEndPointIndex();
 		int j = it->getStartPointIndex();
