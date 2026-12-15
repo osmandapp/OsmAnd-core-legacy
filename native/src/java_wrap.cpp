@@ -1892,7 +1892,8 @@ void parseRoutingParameters(JNIEnv* ienv, SHARED_PTR<GeneralRouter>& router, job
 	ienv->DeleteLocalRef(jparameters);
 }
 
-void parseRouteConfiguration(JNIEnv* ienv, SHARED_PTR<RoutingConfiguration> rConfig, jobject jRouteConfig) {
+void parseRouteConfiguration(JNIEnv* ienv, SHARED_PTR<RoutingConfiguration> rConfig, jobject jRouteConfig,
+                             jobject routerOverride = nullptr) {
 	rConfig->planRoadDirection = ienv->GetIntField(jRouteConfig, jfield_RoutingConfiguration_planRoadDirection);
 	jlong nativeMemoryLimitation = ienv->GetLongField(jRouteConfig, jfield_RoutingConfiguration_nativeMemoryLimitation);
 	if (nativeMemoryLimitation != 0) {
@@ -1910,7 +1911,8 @@ void parseRouteConfiguration(JNIEnv* ienv, SHARED_PTR<RoutingConfiguration> rCon
 	jstring rName = (jstring)ienv->GetObjectField(jRouteConfig, jfield_RoutingConfiguration_routerName);
 	rConfig->routerName = getString(ienv, rName);
 
-	jobject lrouter = ienv->GetObjectField(jRouteConfig, jfield_RoutingConfiguration_router);
+	jobject lrouter = routerOverride ? ienv->NewLocalRef(routerOverride)
+	                               : ienv->GetObjectField(jRouteConfig, jfield_RoutingConfiguration_router);
 	jobject router = ienv->NewGlobalRef(lrouter);
 	rConfig->router->_restrictionsAware = ienv->GetBooleanField(router, jfield_GeneralRouter_restrictionsAware);
 	rConfig->router->sharpTurn = ienv->GetFloatField(router, jfield_GeneralRouter_sharpTurn);
@@ -2192,12 +2194,39 @@ extern "C" JNIEXPORT jobject JNICALL Java_net_osmand_NativeLibrary_nativeSearchG
 	return jResult;
 }
 
-extern "C" JNIEXPORT jobjectArray JNICALL Java_net_osmand_NativeLibrary_nativeRouting(JNIEnv* ienv, jobject obj,
-	jobject jCtx, jobject jHHConfig, jfloat initDirection, jobjectArray regions, bool basemap, bool nativeResult) {
+static jobjectArray runNativeRouting(JNIEnv* ienv, jobject obj,
+	jobject jCtx, jobject jHHConfig, jfloat initDirection, jobjectArray regions, bool basemap, bool nativeResult,
+	jobjectArray countryPolygons = nullptr, jobject tollRouter = nullptr) {
 	jobject precalculatedRoute = ienv->GetObjectField(jCtx, jfield_RoutingContext_precalculatedRouteDirection);
 	jobject progress = ienv->GetObjectField(jCtx, jfield_RoutingContext_calculationProgress);
 
 	RoutingContext* c = getRoutingContext(ienv, jCtx, initDirection, basemap, progress);
+
+	if (countryPolygons && tollRouter) {
+		auto boundaries = std::make_shared<std::vector<CountryTollBoundary>>();
+		for (jsize i = 0; i < ienv->GetArrayLength(countryPolygons); i++) {
+			jintArray polygon = static_cast<jintArray>(ienv->GetObjectArrayElement(countryPolygons, i));
+			jsize size = polygon ? ienv->GetArrayLength(polygon) : 0;
+			if (size < 6 || size % 2 != 0) {
+				jclass errorClass = ienv->FindClass("java/lang/IllegalArgumentException");
+				ienv->ThrowNew(errorClass, "Invalid native country toll polygon");
+				ienv->DeleteLocalRef(errorClass);
+				ienv->DeleteLocalRef(polygon);
+				deleteRoutingContext(c, ienv, jCtx);
+				return nullptr;
+			}
+			std::vector<int32_t> points(size);
+			ienv->GetIntArrayRegion(polygon, 0, size, points.data());
+			ienv->DeleteLocalRef(polygon);
+			boundaries->emplace_back(std::move(points));
+		}
+		jobject config = ienv->GetObjectField(jCtx, jfield_RoutingContext_config);
+		auto tollConfig = std::make_shared<RoutingConfiguration>(initDirection);
+		parseRouteConfiguration(ienv, tollConfig, config, tollRouter);
+		ienv->DeleteLocalRef(config);
+		c->config->router->countryTollBoundaries = boundaries;
+		c->config->router->countryTollRouter = tollConfig->router;
+	}
 
 	parsePrecalculatedRoute(ienv, c, precalculatedRoute);
 
@@ -2282,6 +2311,33 @@ extern "C" JNIEXPORT jobjectArray JNICALL Java_net_osmand_NativeLibrary_nativeRo
 	deleteRoutingContext(c, ienv, jCtx);
 	fflush(stdout);
 	return res;
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL Java_net_osmand_NativeLibrary_nativeRouting(JNIEnv* env, jobject obj,
+	jobject ctx, jobject hhConfig, jfloat direction, jobjectArray regions, bool basemap, bool nativeResult) {
+	return runNativeRouting(env, obj, ctx, hhConfig, direction, regions, basemap, nativeResult);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_net_osmand_NativeLibrary_nativeSupportsCountryTollAvoidance(
+	JNIEnv*, jclass) {
+	return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL Java_net_osmand_NativeLibrary_nativeSupportsCountryTollHHRouting(
+	JNIEnv*, jclass) {
+	return JNI_TRUE;
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL Java_net_osmand_NativeLibrary_nativeRoutingWithCountryTollsHH(
+	JNIEnv* env, jclass cls, jobject ctx, jobject hhConfig, jfloat direction, jobjectArray regions, jboolean basemap,
+	jboolean nativeResult, jobjectArray polygons, jobject tollRouter) {
+	return runNativeRouting(env, cls, ctx, hhConfig, direction, regions, basemap, nativeResult, polygons, tollRouter);
+}
+
+extern "C" JNIEXPORT jobjectArray JNICALL Java_net_osmand_NativeLibrary_nativeRoutingWithCountryTolls(
+	JNIEnv* env, jclass cls, jobject ctx, jfloat direction, jobjectArray regions, jboolean basemap,
+	jboolean nativeResult, jobjectArray polygons, jobject tollRouter) {
+	return runNativeRouting(env, cls, ctx, nullptr, direction, regions, basemap, nativeResult, polygons, tollRouter);
 }
 
 void deleteRoutingContext(RoutingContext* c, JNIEnv* ienv, jobject jCtx) {

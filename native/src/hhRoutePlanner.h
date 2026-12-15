@@ -34,6 +34,8 @@ private:
 	int maxCountReiteration = 0;
 	int maxStartEndReiterations = 0;
 	bool incorrectCostAtStartEnd = false;
+	// Per-calculation detailed expansions: rerouting the hub graph must not re-search unchanged roads.
+	std::map<std::pair<int64_t, int64_t>, HHNetworkSegmentRes> countryDetailedSegments;
 	double smallestSegmentCost(const SHARED_PTR<HHRoutingContext> & hctx, NetworkDBPoint * st, NetworkDBPoint * end) const;
 	bool touchesStartOrEnd(const NetworkDBPoint * point, const NetworkDBPoint * nextPoint, bool reverse) const;
 	bool retrieveSegmentsGeometry(const SHARED_PTR<HHRoutingContext> & hctx, HHNetworkRouteRes * route, bool routeSegments, SHARED_PTR<RouteCalculationProgress> progress);
