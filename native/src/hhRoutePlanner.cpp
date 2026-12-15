@@ -309,6 +309,7 @@ HHNetworkRouteRes * HHRoutePlanner::cancelledStatus() const {
 }
 
 HHNetworkRouteRes * HHRoutePlanner::runRouting(int startX, int startY, int endX, int endY, HHRoutingConfig * config) {
+	countryDetailedSegments.clear();
 	auto & progress = currentCtx->rctx->progress;
 	OsmAnd::ElapsedTimer timer;
 	OsmAnd::ElapsedTimer overallTimer;
@@ -890,6 +891,7 @@ bool HHRoutePlanner::retrieveSegmentsGeometry(const SHARED_PTR<HHRoutingContext>
 		progress->hhIterationProgress((double) progress->hhGetCalcCounter() / maxCountReiteration);
 	}
 	bool costIncreased = false;
+	bool countryCosts = hctx->rctx->config->router->countryTollRouter != nullptr;
 	for (int i = 0; i < route->segments.size(); i++) {
 		if (progress != nullptr && progress->hhGetCalcCounter() == 0) {
 			progress->hhIterationProgress((double) i / route->segments.size());
@@ -907,6 +909,15 @@ bool HHRoutePlanner::retrieveSegmentsGeometry(const SHARED_PTR<HHRoutingContext>
 		if (routeSegments) {
 			if (progress->isCancelled()) {
 				return false;
+			}
+			auto cacheKey = std::make_pair(s.segment->start->index, s.segment->end->index);
+			if (countryCosts) {
+				auto cached = countryDetailedSegments.find(cacheKey);
+				if (cached != countryDetailedSegments.end()) {
+					s.list = cached->second.list;
+					s.rtTimeDetailed = cached->second.rtTimeDetailed;
+					continue;
+				}
 			}
 			std::vector<SHARED_PTR<RouteSegment>> f = runDetailedRouting(hctx, s.segment->start, s.segment->end, true);
 			if (progress->isCancelled()) {
@@ -932,19 +943,39 @@ bool HHRoutePlanner::retrieveSegmentsGeometry(const SHARED_PTR<HHRoutingContext>
 			double maxIncCostCoefficient = incorrectCostAtStartEnd
 				? hctx->config->MAX_INC_COST_CF_VIGILANT
 				: hctx->config->MAX_INC_COST_CF;
-			if ((distanceFromStart + MAX_INC_COST_CORR) > (s.segment->dist + MAX_INC_COST_CORR) * maxIncCostCoefficient) {
+			// Country toll costs are absent from the stored graph. Correct even modest increases,
+			// not just the large discrepancies tolerated for ordinary map updates.
+			if (countryCosts) {
+				maxIncCostCoefficient = 1.01;
+			}
+			bool increased = (distanceFromStart + MAX_INC_COST_CORR)
+				> (s.segment->dist + MAX_INC_COST_CORR) * maxIncCostCoefficient;
+			// Keep country-aware details across retries; ordinary routes only convert an accepted edge.
+			if (countryCosts || !increased) {
+				s.rtTimeDetailed = distanceFromStart;
+				s.list = convertFinalSegmentToResults(hctx->rctx, f.at(0));
+			}
+			if (countryCosts) {
+				countryDetailedSegments.emplace(cacheKey, s);
+			}
+			if (increased) {
 				if (DEBUG_VERBOSE_LEVEL > 0) {
 					OsmAnd::LogPrintf(OsmAnd::LogSeverityLevel::Info,
 									  "Route cost increased (%.2f > %.2f) between %d -> %d: recalculate route\n",
 									  distanceFromStart, s.segment->dist, (int)s.segment->start->index, (int)s.segment->end->index);
 				}
 				s.segment->editDist(distanceFromStart);
+				if (countryCosts) {
+					hctx->loadNetworkSegmentPoint(s.segment->end, true);
+					NetworkDBSegment * reverse = s.segment->end->getSegment(s.segment->start, false);
+					if (reverse != nullptr) {
+						reverse->editDist(distanceFromStart);
+					}
+				}
 				// correct every underestimated shortcut of this route before recalculating it
 				costIncreased = true;
 				continue;
 			}
-			s.rtTimeDetailed = distanceFromStart;
-			s.list = convertFinalSegmentToResults(hctx->rctx, f.at(0));
 		}
 	}
 	return costIncreased;

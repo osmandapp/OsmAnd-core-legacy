@@ -77,6 +77,12 @@ GeneralRouter::GeneralRouter(const GeneralRouter& parent, const MAP_STR_STR& par
 	parameters = parent.parameters;
 	parametersList = parent.parametersList;
 	profileName = parent.profileName;
+	countryTollBoundaries = parent.countryTollBoundaries;
+	if (parent.countryTollRouter) {
+		MAP_STR_STR tollParameters = params;
+		tollParameters["avoid_toll"] = "true";
+		countryTollRouter = parent.countryTollRouter->build(tollParameters);
+	}
 
 	for (int i = 0; i < (int)RouteDataObjectAttribute::COUNT; i++) {
 		newRouteAttributeContext(parent.objectAttributes[i], params);
@@ -542,6 +548,9 @@ double GeneralRouter::defineHeightObstacle(const SHARED_PTR<RouteDataObject>& ro
 }
 
 double GeneralRouter::defineRoutingObstacle(const SHARED_PTR<RouteDataObject>& road, uint point, bool isBackwardDir) {
+	if (countryTollRouter && road->getValue(point, "barrier") == "toll_booth" && isCountryTollLocation(road, point)) {
+		return countryTollRouter->defineRoutingObstacle(road, point, isBackwardDir);
+	}
 	if (road->pointTypes.size() > point && road->pointTypes[point].size() > 0) {
 		return evaluateCache(RouteDataObjectAttribute::ROUTING_OBSTACLES, road->region, road->pointTypes[point], 0, isBackwardDir, true);
 	}
@@ -566,8 +575,37 @@ double GeneralRouter::definePenaltyTransition(const SHARED_PTR<RouteDataObject>&
 }
 
 double GeneralRouter::defineSpeedPriority(const SHARED_PTR<RouteDataObject>& road, bool dir) {
+	if (countryTollRouter && road->getPointsLength() > 0 && road->getValue("toll") == "yes"
+			&& isCountryTollLocation(road, road->getPointsLength() / 2)) {
+		return countryTollRouter->defineSpeedPriority(road, dir);
+	}
 	evaluateCache(RouteDataObjectAttribute::ROAD_PRIORITIES, road, 1.);
 	return evaluateCache(RouteDataObjectAttribute::ROAD_PRIORITIES, road->region, road->types, 1., dir, false);
+}
+
+bool GeneralRouter::isCountryTollLocation(const SHARED_PTR<RouteDataObject>& road, uint point) {
+	if (!countryTollBoundaries || point >= road->pointsX.size()) {
+		return false;
+	}
+	int32_t x = road->pointsX[point], y = road->pointsY[point];
+	uint64_t key = (static_cast<uint64_t>(x) << 32) | static_cast<uint32_t>(y);
+	auto cached = countryTollLocations.find(key);
+	if (cached != countryTollLocations.end()) {
+		return cached->second;
+	}
+	bool avoided = false;
+	for (const auto& boundary : *countryTollBoundaries) {
+		if (boundary.contains(x, y)) {
+			avoided = true;
+			break;
+		}
+	}
+	// Bound the geographical cache independently from road-tag evaluation caches.
+	if (countryTollLocations.size() >= 8192) {
+		countryTollLocations.clear();
+	}
+	countryTollLocations.emplace(key, avoided);
+	return avoided;
 }
 
 double GeneralRouter::defineDestinationPriority(const SHARED_PTR<RouteDataObject>& road) {

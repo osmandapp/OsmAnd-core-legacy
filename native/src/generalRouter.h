@@ -8,6 +8,7 @@
 #include "boost/dynamic_bitset.hpp"
 #include "boost/functional/hash.hpp"
 #include "commonOsmAndCore.h"
+#include "countryTollAvoidance.h"
 
 struct RouteSegment;
 class GeneralRouter;
@@ -411,6 +412,7 @@ class GeneralRouter {
 
 	UNORDERED(map)<SHARED_PTR<RoutingIndex>, MAP_INT_INT> regionConvert;
 	vector<UNORDERED(map) <SHARED_PTR<RoutingIndex>, MAP_INTV_DOUBLE>> cacheEval;
+	UNORDERED(map)<uint64_t, bool> countryTollLocations;
 
    public:
 	// cached values
@@ -430,6 +432,9 @@ class GeneralRouter {
 	string profileName;
 	string fileName;
 	UNORDERED(map)<string, string> hhNativeFilter;
+	SHARED_PTR<GeneralRouter> countryTollRouter;
+	SHARED_PTR<std::vector<CountryTollBoundary>> countryTollBoundaries;
+	bool isCountryTollLocation(const SHARED_PTR<RouteDataObject>& road, uint point);
 
 	GeneralRouter();
 	GeneralRouter(const GeneralRouterProfile profile, const MAP_STR_STR& attributes = MAP_STR_STR());
