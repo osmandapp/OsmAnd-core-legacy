@@ -35,7 +35,7 @@ bool checkMovementAllowed(RoutingContext* ctx, bool reverseWaySearch, const SHAR
 bool containsKey(VISITED_MAP& visited, int64_t routePointId);
 SHARED_PTR<RouteSegment> createNullRouteSegment();
 float calculatePreciseStartTime(const RoutingContext* ctx, int projX, int projY, const SHARED_PTR<RouteSegment>& seg,
-								bool reverseWaySearch = false);
+								bool reverseWaySearch);
 class GeneralRouter;
 float calcRoutingSegmentTimeOnlyDist(const SHARED_PTR<GeneralRouter>& router, const SHARED_PTR<RouteSegment>& segment,
 									 bool reverseWaySearch = false);

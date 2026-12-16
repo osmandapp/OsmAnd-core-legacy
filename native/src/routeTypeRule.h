@@ -67,13 +67,9 @@ struct RouteTypeRule {
 		return forward;
 	}
 
+	// X:forward / X:backward -> X
 	inline std::string getNonDirectionalTag() const {
-		if (forward > 0) {
-			return t.substr(0, t.length() - std::string(":forward").length());
-		} else if (forward < 0) {
-			return t.substr(0, t.length() - std::string(":backward").length());
-		}
-		return t;
+		return forward == 0 ? t : t.substr(0, t.rfind(':'));
 	}
 
 	inline const std::string& getTag() const {

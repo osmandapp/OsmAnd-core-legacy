@@ -703,37 +703,21 @@ dynbitset RouteAttributeContext::convert(const SHARED_PTR<RoutingIndex>& reg, st
 	return b;
 }
 
+// X:forward=v (X:backward=v) of direction dir replaces general X=*
 void RouteAttributeContext::applyDirectionalTags(const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types,
 												 bool dir, dynbitset& b) {
-	std::vector<RouteTypeRule*> dirRules;
+	int dirSign = dir ? 1 : -1;
 	for (uint32_t type : types) {
-		if (reg->routeEncodingRules.size() > type) {
-			auto& r = reg->routeEncodingRules[type];
-			if (r.isForward() != 0 && (r.isForward() > 0) == dir) {
-				dirRules.push_back(&r);
-			}
+		if (type >= reg->routeEncodingRules.size() || reg->routeEncodingRules[type].isForward() != dirSign) {
+			continue;
 		}
-	}
-	if (dirRules.empty()) {
-		return;
-	}
-	for (uint32_t type : types) {
-		if (reg->routeEncodingRules.size() > type) {
-			auto& r = reg->routeEncodingRules[type];
-			if (r.isForward() == 0) {
-				for (auto d : dirRules) {
-					if (r.getTag() == d->getNonDirectionalTag()) {
-						uint vl = router->registerTagValueAttribute(tag_value(r.getTag(), r.getValue()));
-						if (vl < b.size()) {
-							b.reset(vl);
-						}
-					}
-				}
-			}
+		auto& r = reg->routeEncodingRules[type];
+		string tag = r.getNonDirectionalTag();
+		uint vl = router->registerTagValueAttribute(tag_value(tag, r.getValue()));
+		const dynbitset& general = router->tagRuleMask[tag];
+		for (size_t i = general.find_first(); i != dynbitset::npos && i < b.size(); i = general.find_next(i)) {
+			b.reset(i);
 		}
-	}
-	for (auto d : dirRules) {
-		uint vl = router->registerTagValueAttribute(tag_value(d->getNonDirectionalTag(), d->getValue()));
 		increaseSize(b, vl + 1).set(vl);
 	}
 }
