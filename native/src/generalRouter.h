@@ -372,9 +372,14 @@ class RouteAttributeContext {
 	}
 
 	dynbitset convert(const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types);
+	void applyDirectionalTags(const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types, bool dir, dynbitset& b);
 
-	double evaluateDouble(const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types, double defValue) {
+	double evaluateDouble(const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types, double defValue,
+						  int direction = 0) {
 		dynbitset local = convert(reg, types);
+		if (direction != 0) {
+			applyDirectionalTags(reg, types, direction > 0, local);
+		}
 		double d = evaluate(local);
 		if (d == DOUBLE_MISSING) {
 			return defValue;
@@ -626,7 +631,7 @@ class GeneralRouter {
 	double parseValueFromTag(uint id, string type, GeneralRouter* router);
 
 	double evaluateCache(RouteDataObjectAttribute attr, const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types, double def,
-						 bool dir, bool filter);
+						 bool dir, bool filter, bool directional = false);
 	double evaluateCache(RouteDataObjectAttribute attr, const SHARED_PTR<RouteDataObject>& way, double def);
 
    public:
