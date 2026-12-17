@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <algorithm>
 #include <fstream>
 #include <map>
 #include <string>
@@ -256,6 +257,17 @@ inline void clipPolygonForTile(const coordinates& polygon, std::pair<int, int> t
 	center.second = static_cast<int>(sumY / size);
 }
 
+inline int64_t mvtSignedRingArea2(const coordinates& ring) {
+	int64_t area = 0;
+	auto prevPoint = ring.back();
+	for (const auto& p : ring) {
+		area += static_cast<int64_t>(prevPoint.first) * p.second
+			- static_cast<int64_t>(p.first) * prevPoint.second;
+		prevPoint = p;
+	}
+	return area;
+}
+
 inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
 	MapDataObject& obj, std::pair<int, int> center, const std::string& osmandLayer,
 	KeyIdx& keyIdx, ValueIdx& valueIdx, IntValueIdx& intValueIdx) {
@@ -334,13 +346,7 @@ inline std::string buildMapboxVectorTile(
 				continue;
 			if (dataZoom >= MVT_POLYGON_FILTER_MIN_ZOOM && dataZoom <= MVT_POLYGON_FILTER_MAX_ZOOM) {
 				// Use the full outer ring before clipping, as in v1/v2 polygon area filtering.
-				int64_t doubledArea = 0;
-				auto prevPoint = obj.points.back();
-				for (const auto& p : obj.points) {
-					doubledArea += static_cast<int64_t>(prevPoint.first) * p.second
-						- static_cast<int64_t>(p.first) * prevPoint.second;
-					prevPoint = p;
-				}
+				const int64_t doubledArea = mvtSignedRingArea2(obj.points);
 				const double pixelScale = MVT_TILE_PIXEL_SIZE / static_cast<double>(1ULL << (31 - dataZoom));
 				if (std::abs(static_cast<double>(doubledArea)) * 0.5 * pixelScale * pixelScale <= MVT_POLYGON_MIN_SIZE)
 					continue;
@@ -354,6 +360,9 @@ inline std::string buildMapboxVectorTile(
 			isCycle = polygon.front() == polygon.back();
 			if ((isCycle && size < 4) || size < 3)
 				continue;
+			// Tile coordinates have y increasing downward: positive area is clockwise.
+			if (mvtSignedRingArea2(polygon) < 0)
+				std::reverse(polygon.begin(), polygon.end());
 			vtzero::polygon_feature_builder feature(layer);
 			feature.set_id(obj.id);
 	        feature.add_ring(isCycle ? size : size + 1);
@@ -374,6 +383,8 @@ inline std::string buildMapboxVectorTile(
 				isCycle = polygon.front() == polygon.back();
 				if ((isCycle && size < 4) || size < 3)
 					continue;
+				if (mvtSignedRingArea2(polygon) > 0)
+					std::reverse(polygon.begin(), polygon.end());
 				feature.add_ring(isCycle ? size : size + 1);
                 for (auto p : polygon) {
 					feature.set_point(p.first, p.second);
