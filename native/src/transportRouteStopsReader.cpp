@@ -240,6 +240,7 @@ PT_STOPS_SEGMENT TransportRouteStopsReader::findAndDeleteMinDistance(double lat,
 		double dist = getDistance(s->lat, s->lon, lat, lon);
 		if (dist < minDist) {
 			minInd = i;
+			minDist = dist;
 		}
 	}
 	auto res = mergedSegments.at(minInd);
