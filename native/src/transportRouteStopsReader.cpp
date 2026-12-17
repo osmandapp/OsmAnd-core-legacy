@@ -349,13 +349,27 @@ bool TransportRouteStopsReader::tryToMerge(PT_STOPS_SEGMENT& firstSegment, PT_ST
 	return false;
 }
 
+// Size of the hole between <..., A, MISSING> and <MISSING, B, ...>.
+// The generator does not always put a missing stop at the map border: it may stand at the end of
+// any piece of the route geometry, far from the border (OsmAnd #16569). The real stops A and B next to
+// the hole are reliable, so the smaller of the two distances is used.
+double TransportRouteStopsReader::holeDistance(const PT_STOPS_SEGMENT& before, const PT_STOPS_SEGMENT& after) {
+	const auto& lastBefore = before[before.size() - 1];
+	double missing = getDistance(lastBefore->lat, lastBefore->lon, after[0]->lat, after[0]->lon);
+	if (before.size() < 2 || after.size() < 2) {
+		return missing;
+	}
+	const auto& realBefore = before[before.size() - 2];
+	double real = getDistance(realBefore->lat, realBefore->lon, after[1]->lat, after[1]->lon);
+	return std::min(missing, real);
+}
+
 bool TransportRouteStopsReader::tryToMergeMissingStops(PT_STOPS_SEGMENT& firstSegment,
 													   PT_STOPS_SEGMENT& segmentToMerge) {
 	// no common stops, so try to connect to the end or beginning
 	// beginning
 	bool merged = false;
-	if (getDistance(firstSegment[0]->lat, firstSegment[0]->lon, segmentToMerge[segmentToMerge.size() - 1]->lat,
-					segmentToMerge[segmentToMerge.size() - 1]->lon) < MISSING_STOP_SEARCH_RADIUS &&
+	if (holeDistance(segmentToMerge, firstSegment) < MISSING_STOP_SEARCH_RADIUS &&
 		firstSegment[0]->isMissingStop() && segmentToMerge[segmentToMerge.size() - 1]->isMissingStop()) {
 		const auto it = firstSegment.begin();
 		if (it != firstSegment.end()) {
@@ -365,8 +379,7 @@ bool TransportRouteStopsReader::tryToMergeMissingStops(PT_STOPS_SEGMENT& firstSe
 			firstSegment.insert(firstSegment.begin(), segmentToMerge[i]);
 		}
 		merged = true;
-	} else if (getDistance(firstSegment[firstSegment.size() - 1]->lat, firstSegment[firstSegment.size() - 1]->lon,
-						   segmentToMerge[0]->lat, segmentToMerge[0]->lon) < MISSING_STOP_SEARCH_RADIUS &&
+	} else if (holeDistance(firstSegment, segmentToMerge) < MISSING_STOP_SEARCH_RADIUS &&
 			   segmentToMerge[0]->isMissingStop() && firstSegment[firstSegment.size() - 1]->isMissingStop()) {
 		const auto it = firstSegment.end() - 1;
 		if (it != firstSegment.end()) {
