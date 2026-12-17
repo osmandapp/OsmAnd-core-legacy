@@ -39,6 +39,7 @@ struct TransportRouteStopsReader {
 											vector<PT_STOPS_SEGMENT>& resultSegments, 
 											bool mergeMissingSegs);
 	bool tryToMerge(PT_STOPS_SEGMENT& firstSegment, PT_STOPS_SEGMENT& segmentToMerge);
+	static double holeDistance(const PT_STOPS_SEGMENT& before, const PT_STOPS_SEGMENT& after);
 	bool tryToMergeMissingStops(PT_STOPS_SEGMENT& firstSegment, PT_STOPS_SEGMENT& segmentToMerge);
 	vector<PT_STOPS_SEGMENT> parseRoutePartsToSegments(vector<SHARED_PTR<TransportRoute>> routeParts);
 	vector<SHARED_PTR<TransportRoute>> findIncompleteRouteParts(SHARED_PTR<TransportRoute>& baseRoute);
