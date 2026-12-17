@@ -1269,7 +1269,7 @@ void loadJniRenderingContext(JNIEnv* env) {
 
 	jclass_TransliterationHelper = findGlobalClass(env, "net/osmand/util/TransliterationHelper");
 	jmethod_TransliterationHelper_transliterate =
-		env->GetStaticMethodID(jclass_TransliterationHelper, "transliterate", "(Ljava/lang/String;)Ljava/lang/String;");
+		env->GetStaticMethodID(jclass_TransliterationHelper, "transliterate", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
 	jclass_Reshaper = findGlobalClass(env, "net/osmand/Reshaper");
 	jmethod_Reshaper_reshape =
 		env->GetStaticMethodID(jclass_Reshaper, "reshape", "(Ljava/lang/String;)Ljava/lang/String;");
@@ -2855,13 +2855,17 @@ SkBitmap* JNIRenderingContext::getCachedBitmap(const std::string& bitmapResource
 	return iconBitmap;
 }
 
-std::string JNIRenderingContext::getTranslatedString(const std::string& name) {
+std::string JNIRenderingContext::getTranslatedString(const std::string& name, const std::string* region) {
 	if (this->getTransliterate()) {
 		jstring n = this->env->NewStringUTF(name.c_str());
+		jstring r = region ? this->env->NewStringUTF(region->c_str()) : nullptr;
 		jstring translate = (jstring)this->env->CallStaticObjectMethod(jclass_TransliterationHelper,
-																	   jmethod_TransliterationHelper_transliterate, n);
+																	   jmethod_TransliterationHelper_transliterate, n, r);
 		std::string res = getString(this->env, translate);
 		this->env->DeleteLocalRef(translate);
+		if (r) {
+			this->env->DeleteLocalRef(r);
+		}
 		this->env->DeleteLocalRef(n);
 		return res;
 	}
