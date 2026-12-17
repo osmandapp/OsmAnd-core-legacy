@@ -268,6 +268,8 @@ class MapDataObject {
 	int64_t id;
 	int32_t labelX;
 	int32_t labelY;
+	// name of the map section the object was read from, for the transliteration rules of its country (#22143)
+	const std::string* region = nullptr;
 
 	bool cycle() {
 		return points[0] == points[points.size() - 1];

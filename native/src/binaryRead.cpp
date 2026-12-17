@@ -6,6 +6,7 @@
 #include <sys/types.h>
 
 #include <algorithm>
+#include <unordered_set>
 
 #include "Logging.h"
 #include "google/protobuf/io/zero_copy_stream_impl.h"
@@ -2703,7 +2704,17 @@ bool searchMapTreeBounds(CodedInputStream* input, MapTreeBounds* current, MapTre
 	return true;
 }
 
+// Names of the map sections, kept for the life of the process (a few hundred at most), so that objects can point
+// to the name of their map without a copy each and without depending on the map staying open.
+static const std::string* internRegionName(const std::string& name) {
+	static std::mutex lock;
+	static std::unordered_set<std::string> names;
+	std::lock_guard<std::mutex> guard(lock);
+	return &*names.insert(name).first;
+}
+
 bool readMapDataBlocks(CodedInputStream* input, SearchQuery* req, MapTreeBounds* tree, MapIndex* root) {
+	const std::string* region = internRegionName(root->name);
 	uint64_t baseId = 0;
 	int tag;
 	std::vector<MapDataObject*> results;
@@ -2745,6 +2756,7 @@ bool readMapDataBlocks(CodedInputStream* input, SearchQuery* req, MapTreeBounds*
 				MapDataObject* mapObject = readMapDataObject(input, tree, req, root, baseId);
 				if (mapObject != NULL) {
 					mapObject->id += baseId;
+					mapObject->region = region;
 					if (req->publish(mapObject, root, req->zoom)) {
 						results.push_back(mapObject);
 					} else {
@@ -2862,6 +2874,7 @@ void convertRouteDataObjecToMapObjects(SearchQuery* q, std::vector<RouteDataObje
 				obj->points.push_back(std::pair<int, int>(r->pointsX[s], r->pointsY[s]));
 			}
 			obj->id = r->id;
+			obj->region = internRegionName(r->region->name);
 			UNORDERED(map)<int, std::string>::iterator nameIterator = r->names.begin();
 			for (; nameIterator != r->names.end(); nameIterator++) {
 				auto k = nameIterator->first;
