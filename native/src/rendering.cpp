@@ -367,12 +367,50 @@ const std::string* getObjectName(MapDataObject* obj, const std::string& tag) {
 	return it != obj->objectNames.end() && !it->second.empty() ? &it->second : nullptr;
 }
 
+bool isHanReader(const std::string& locale) {
+	return locale == "ja" || locale == "zh" || locale.compare(0, 3, "zh-") == 0;
+}
+
+// Han characters and no Hangul or kana
+bool isHanText(const std::string& text) {
+	bool han = false;
+	for (size_t i = 0; i < text.size();) {
+		const unsigned char b = text[i];
+		const int len = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : (b >> 3) == 0x1E ? 4 : 1;
+		uint32_t c = len == 1 ? b : b & (0xFF >> (len + 1));
+		for (int k = 1; k < len && i + k < text.size(); k++) {
+			c = (c << 6) | (text[i + k] & 0x3F);
+		}
+		i += len;
+		if ((c >= 0x1100 && c <= 0x11FF) || (c >= 0x3040 && c <= 0x30FF) || (c >= 0x3130 && c <= 0x318F) ||
+			(c >= 0x31F0 && c <= 0x31FF) || (c >= 0xA960 && c <= 0xA97F) || (c >= 0xAC00 && c <= 0xD7FF) ||
+			(c >= 0xFF66 && c <= 0xFF9F)) {
+			return false;
+		}
+		han = han || (c >= 0x3400 && c <= 0x4DBF) || (c >= 0x4E00 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) ||
+			  (c >= 0x20000 && c <= 0x3134F);
+	}
+	return han;
+}
+
 const std::string* getLocalizedName(MapDataObject* obj, RenderingContext* rc, const std::string& tag) {
 	const std::string& locale = rc->getPreferredLocale();
 	if (locale.empty()) {
 		return nullptr;
 	}
 	const std::string* name = getObjectName(obj, tag + ":" + locale);
+	if (name == nullptr && isHanReader(locale)) {
+		// Chinese and Japanese readers read Han characters: a Korean name in Hanja or a native name
+		// written in Han characters is shown instead of the English or transliterated one
+		const std::string* hanja = getObjectName(obj, tag + ":ko-hani");
+		const std::string* native = getObjectName(obj, tag);
+		if (hanja != nullptr && isHanText(*hanja)) {
+			return hanja;
+		}
+		if (native != nullptr && isHanText(*native)) {
+			return native;
+		}
+	}
 	return name == nullptr && rc->getTransliterate() ? getObjectName(obj, tag + ":en") : name;
 }
 
