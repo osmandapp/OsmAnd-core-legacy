@@ -25,7 +25,6 @@ static const int MVT_TILE_PIXEL_SIZE = 512;
 static const int MVT_POLYGON_MIN_SIZE = 75; // polygonMinSizeToDisplay in default.render.xml
 static const int MVT_POLYGON_FILTER_MIN_ZOOM = 9;
 static const int MVT_POLYGON_FILTER_MAX_ZOOM = 14;
-static const int MVT_TILE_INCREASE_DETAILS_BEFORE_DETAILED_ZOOM = 9; // increase basemap details
 
 inline int scaleToTile(int coord, int tileStart, int shift) {
 	int delta = coord - tileStart;
