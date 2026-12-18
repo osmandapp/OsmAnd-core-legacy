@@ -4,14 +4,19 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <map>
 #include <string>
 
+#include <SkPath.h>
+#include "include/pathops/SkPathOps.h"
 #include <vtzero/builder.hpp>
 #include <vtzero/index.hpp>
 
 #include "CommonCollections.h"
+#include "binaryRead.h"
 #include "commonOsmAndCore.h"
 
 typedef vtzero::key_index<std::unordered_map> KeyIdx;
@@ -25,7 +30,6 @@ static const int MVT_TILE_PIXEL_SIZE = 512;
 static const int MVT_POLYGON_MIN_SIZE = 75; // polygonMinSizeToDisplay in default.render.xml
 static const int MVT_POLYGON_FILTER_MIN_ZOOM = 9;
 static const int MVT_POLYGON_FILTER_MAX_ZOOM = 14;
-static const int MVT_TILE_INCREASE_DETAILS_BEFORE_DETAILED_ZOOM = 9; // increase basemap details
 
 inline int scaleToTile(int coord, int tileStart, int shift) {
 	int delta = coord - tileStart;
@@ -257,6 +261,231 @@ inline void clipPolygonForTile(const coordinates& polygon, std::pair<int, int> t
 	center.second = static_cast<int>(sumY / size);
 }
 
+inline int64_t mvtSignedRingArea2(const coordinates& ring) {
+	int64_t area = 0;
+	auto prevPoint = ring.back();
+	for (const auto& p : ring) {
+		area += static_cast<int64_t>(prevPoint.first) * p.second
+			- static_cast<int64_t>(p.first) * prevPoint.second;
+		prevPoint = p;
+	}
+	return area;
+}
+
+inline void mvtAddPathRing(SkPath& path, const coordinates& ring) {
+	path.moveTo(ring.front().first, ring.front().second);
+	for (size_t i = 1; i < ring.size(); i++)
+		path.lineTo(ring[i].first, ring[i].second);
+	path.close();
+}
+
+// Split contours that touch themselves at a vertex into individual rings.
+inline bool mvtSplitRing(coordinates& ring, std::vector<coordinates>& result) {
+	if (ring.size() < 3)
+		return false;
+	size_t size = ring.size();
+	if (ring.front() == ring.back())
+		size--;
+	std::map<int_pair, size_t> positions;
+	size_t end = 0;
+	bool split = false;
+	for (size_t i = 0; i < size; i++) {
+		const auto& point = ring[i];
+		auto inserted = positions.emplace(point, end);
+		if (inserted.second) {
+			if (end != i)
+				ring[end] = point;
+			end++;
+			continue;
+		}
+		const size_t start = inserted.first->second;
+		if (end - start >= 3) {
+			coordinates loop(ring.begin() + start, ring.begin() + end);
+			if (mvtSignedRingArea2(loop) != 0)
+				result.push_back(std::move(loop));
+		}
+		for (size_t j = start + 1; j < end; j++)
+			positions.erase(ring[j]);
+		end = start + 1;
+		split = true;
+	}
+	ring.resize(end);
+	if (ring.size() >= 3 && mvtSignedRingArea2(ring) != 0)
+		result.push_back(std::move(ring));
+	return split;
+}
+
+inline bool mvtSimplifyRings(SkPath& path, std::vector<coordinates>& rings) {
+	// Repeat on the integer grid when intersections introduced fractional vertices
+	// or touching contours. Simplification alone may leave self-tangencies.
+	for (int pass = 0; pass < 2; pass++) {
+		SkPath simplified;
+		if (!Simplify(path, &simplified))
+			return pass > 0;
+		std::vector<coordinates> result;
+		coordinates ring;
+		bool changed = false;
+		SkPath::Iter iter(simplified, true);
+		SkPoint points[4];
+		for (auto verb = iter.next(points); verb != SkPath::kDone_Verb; verb = iter.next(points)) {
+			if (verb == SkPath::kClose_Verb) {
+				if (mvtSplitRing(ring, result))
+					changed = true;
+				ring.clear();
+				continue;
+			}
+			if (verb != SkPath::kMove_Verb && verb != SkPath::kLine_Verb)
+				return pass > 0;
+			const auto& p = points[verb == SkPath::kMove_Verb ? 0 : 1];
+			const int_pair point(std::lround(p.x()), std::lround(p.y()));
+			if (point.first != p.x() || point.second != p.y())
+				changed = true;
+			ring.push_back(point);
+		}
+		rings.swap(result);
+		if (!changed || rings.empty() || pass == 1)
+			break;
+		path.reset();
+		path.setFillType(SkPathFillType::kEvenOdd);
+		for (const auto& r : rings)
+			mvtAddPathRing(path, r);
+	}
+	return true;
+}
+
+// A scanline between integer vertex heights gives a point strictly inside a ring.
+inline SkPoint mvtRingInteriorPoint(const coordinates& ring, const SkRect& bounds) {
+	std::vector<double> crossings;
+	for (double y = bounds.top() + 0.5; y < bounds.bottom(); y += 1.0) {
+		crossings.clear();
+		auto prev = ring.back();
+		for (const auto& p : ring) {
+			if ((prev.second > y) != (p.second > y))
+				crossings.push_back(prev.first + (y - prev.second) * (p.first - prev.first) / (p.second - prev.second));
+			prev = p;
+		}
+		std::sort(crossings.begin(), crossings.end());
+		for (size_t i = 1; i < crossings.size(); i += 2) {
+			if (crossings[i - 1] < crossings[i])
+				return SkPoint::Make((crossings[i - 1] + crossings[i]) * 0.5, y);
+		}
+	}
+	return SkPoint::Make(ring.front().first, ring.front().second);
+}
+
+inline bool mvtRingContainsPoint(const coordinates& ring, const SkPoint& point) {
+	int winding = 0;
+	auto prev = ring.back();
+	const double y = point.y();
+	for (const auto& p : ring) {
+		if ((prev.second > y) != (p.second > y)) {
+			const double x = prev.first + (y - prev.second) * (p.first - prev.first) / (p.second - prev.second);
+			if (point.x() == x)
+				return true;
+			if (point.x() < x)
+				winding += p.second > prev.second ? 1 : -1;
+		}
+		prev = p;
+	}
+	return winding != 0;
+}
+
+inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
+	SkPath path;
+	path.setFillType(evenOdd ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
+	for (size_t i = 0; i < rings.size(); i++) {
+		auto& ring = rings[i];
+		// Keep the original OBF ring roles if Skia cannot simplify the path.
+		if ((mvtSignedRingArea2(ring) > 0) != (i == 0))
+			std::reverse(ring.begin(), ring.end());
+		mvtAddPathRing(path, ring);
+	}
+	if (!mvtSimplifyRings(path, rings)) {
+		if (mvtSignedRingArea2(rings.front()) == 0)
+			rings.clear();
+		else
+			rings.erase(std::remove_if(rings.begin() + 1, rings.end(), [](const coordinates& ring) {
+				return mvtSignedRingArea2(ring) == 0;
+			}), rings.end());
+		return;
+	}
+	if (rings.size() <= 1) {
+		if (!rings.empty() && mvtSignedRingArea2(rings.front()) < 0)
+			std::reverse(rings.front().begin(), rings.front().end());
+		return;
+	}
+
+	// Find each ring's nearest enclosing ring, then emit each exterior followed by its holes.
+	struct RingInfo {
+		size_t index;
+		int64_t area;
+		SkRect bounds;
+		int outer;
+		int nextHole;
+		int lastHole;
+	};
+	std::vector<RingInfo> order;
+	order.reserve(rings.size());
+	SkRect totalBounds = SkRect::MakeEmpty();
+	for (size_t i = 0; i < rings.size(); i++) {
+		const auto& ring = rings[i];
+		SkRect bounds = SkRect::MakeLTRB(ring.front().first, ring.front().second, ring.front().first, ring.front().second);
+		for (const auto& p : ring) {
+			bounds.fLeft = std::min(bounds.fLeft, static_cast<float>(p.first));
+			bounds.fTop = std::min(bounds.fTop, static_cast<float>(p.second));
+			bounds.fRight = std::max(bounds.fRight, static_cast<float>(p.first));
+			bounds.fBottom = std::max(bounds.fBottom, static_cast<float>(p.second));
+		}
+		totalBounds.join(bounds);
+		order.push_back({i, mvtSignedRingArea2(ring), bounds, -1, -1, -1});
+	}
+	std::sort(order.begin(), order.end(), [](const RingInfo& a, const RingInfo& b) {
+		return std::abs(a.area) > std::abs(b.area);
+	});
+	quad_tree<int> parents(totalBounds);
+	std::vector<int> candidates;
+	const int ringCount = static_cast<int>(order.size());
+	for (int i = 0; i < ringCount; i++) {
+		auto& info = order[i];
+		auto& ring = rings[info.index];
+		parents.query_in_box(info.bounds, candidates);
+		int parent = -1;
+		SkPoint point;
+		bool hasPoint = false;
+		for (int j : candidates) {
+			if (j <= parent || !order[j].bounds.contains(info.bounds))
+				continue;
+			if (!hasPoint) {
+				point = mvtRingInteriorPoint(ring, info.bounds);
+				hasPoint = true;
+			}
+			if (mvtRingContainsPoint(rings[order[j].index], point))
+				parent = j;
+		}
+		const bool exterior = parent < 0 || order[parent].outer != parent;
+		info.outer = exterior ? i : parent;
+		if (exterior) {
+			info.lastHole = i;
+		} else {
+			auto& outer = order[parent];
+			order[outer.lastHole].nextHole = i;
+			outer.lastHole = i;
+		}
+		if ((info.area > 0) != exterior)
+			std::reverse(ring.begin(), ring.end());
+		parents.insert(i, info.bounds);
+	}
+	std::vector<coordinates> ordered;
+	ordered.reserve(rings.size());
+	for (int i = 0; i < ringCount; i++) {
+		if (order[i].outer != i)
+			continue;
+		for (int j = i; j >= 0; j = order[j].nextHole)
+			ordered.push_back(std::move(rings[order[j].index]));
+	}
+	rings.swap(ordered);
+}
+
 inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
 	MapDataObject& obj, std::pair<int, int> center, const std::string& osmandLayer,
 	KeyIdx& keyIdx, ValueIdx& valueIdx, IntValueIdx& intValueIdx) {
@@ -277,6 +506,14 @@ inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
 	feature.add_property(keyIdx("osm_id"), OsmAndObfConstants::getOsmIdFromBinaryMapObjectId(obj.id));
 	if (center.first < 0 || center.first >= MVT_TILE_WIDTH || center.second < 0 || center.second >= MVT_TILE_WIDTH)
 		feature.add_property(keyIdx("hide_caption"), valueIdx("yes")); // out-of-tile (later parsed by style)
+}
+
+// Temporary workaround until river geometry is fixed in the basemap.
+inline bool mvtSkipBasemapRiver(const FoundMapDataObject& found, int dataZoom) {
+	if (dataZoom < 9 || found.obj->id >= 0 || !found.ind || !found.obj->contains("waterway", "river"))
+		return false;
+	const auto* index = static_cast<const MapIndex*>(found.ind);
+	return index->name.find("basemap") != std::string::npos;
 }
 
 inline std::string buildMapboxVectorTile(
@@ -305,6 +542,8 @@ inline std::string buildMapboxVectorTile(
 	std::vector<coordinates> polylines;
 	auto LABEL_SHIFT = 31 - LABEL_ZOOM_ENCODE;
 	for (auto& foundMapDataObject : foundMapDataObjects) {
+		if (mvtSkipBasemapRiver(foundMapDataObject, dataZoom))
+			continue;
 		auto& obj = *foundMapDataObject.obj;
 	    int layer_idx = obj.getSimpleLayer() + 1;
 		if (layer_idx < 0 || layer_idx > 2)
@@ -335,13 +574,7 @@ inline std::string buildMapboxVectorTile(
 				continue;
 			if (dataZoom >= MVT_POLYGON_FILTER_MIN_ZOOM && dataZoom <= MVT_POLYGON_FILTER_MAX_ZOOM) {
 				// Use the full outer ring before clipping, as in v1/v2 polygon area filtering.
-				int64_t doubledArea = 0;
-				auto prevPoint = obj.points.back();
-				for (const auto& p : obj.points) {
-					doubledArea += static_cast<int64_t>(prevPoint.first) * p.second
-						- static_cast<int64_t>(p.first) * prevPoint.second;
-					prevPoint = p;
-				}
+				const int64_t doubledArea = mvtSignedRingArea2(obj.points);
 				const double pixelScale = MVT_TILE_PIXEL_SIZE / static_cast<double>(1ULL << (31 - dataZoom));
 				if (std::abs(static_cast<double>(doubledArea)) * 0.5 * pixelScale * pixelScale <= MVT_POLYGON_MIN_SIZE)
 					continue;
@@ -355,35 +588,35 @@ inline std::string buildMapboxVectorTile(
 			isCycle = polygon.front() == polygon.back();
 			if ((isCycle && size < 4) || size < 3)
 				continue;
-			vtzero::polygon_feature_builder feature(layer);
-			feature.set_id(obj.id);
-	        feature.add_ring(isCycle ? size : size + 1);
-			for (auto p : polygon) {
-				feature.set_point(p.first, p.second);
-			}
-			if (!isCycle)
-				feature.set_point(polygon.front().first, polygon.front().second);
-            for (const auto& ring : obj.polygonInnerCoordinates) {
-				size = ring.size();
-				isCycle = ring.front() == ring.back();
-				if ((isCycle && size < 4) || size < 3)
-					continue;
+			std::vector<coordinates> rings;
+			rings.reserve(obj.polygonInnerCoordinates.size() + 1);
+			rings.push_back(std::move(polygon));
+			for (const auto& ring : obj.polygonInnerCoordinates) {
 				clipPolygonForTile(ring, tl, br, corner, s, temp, polygon, empty);
 				size = polygon.size();
-				if (size < 1)
+				if (size < 3)
 					continue;
 				isCycle = polygon.front() == polygon.back();
-				if ((isCycle && size < 4) || size < 3)
+				if (isCycle && size < 4)
 					continue;
-				feature.add_ring(isCycle ? size : size + 1);
-                for (auto p : polygon) {
+				rings.push_back(std::move(polygon));
+			}
+			mvtNormalizePolygon(rings, !obj.polygonInnerCoordinates.empty());
+			if (rings.empty())
+				continue;
+			vtzero::polygon_feature_builder feature(layer);
+			feature.set_id(obj.id);
+			for (const auto& ring : rings) {
+				isCycle = ring.front() == ring.back();
+				feature.add_ring(isCycle ? ring.size() : ring.size() + 1);
+				for (const auto& p : ring) {
 					feature.set_point(p.first, p.second);
 				}
 				if (!isCycle)
-					feature.set_point(polygon.front().first, polygon.front().second);
+					feature.set_point(ring.front().first, ring.front().second);
 			}
 			addObjectDataToMapboxVectorTile(feature, obj, center, osmandLayer, key_index, value_index, int_value_index);
-	        feature.commit();
+			feature.commit();
 		} else if (!isPoint || !isArea) {
 			if ((isCycle && size < 3) || size < 2)
 				continue;
