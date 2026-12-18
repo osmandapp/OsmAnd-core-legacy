@@ -274,7 +274,7 @@ inline int64_t mvtSignedRingArea2(const coordinates& ring) {
 
 inline void mvtAddPathRing(SkPath& path, const coordinates& ring) {
 	path.moveTo(ring.front().first, ring.front().second);
-	for (size_t i = 1; i < ring.size(); ++i)
+	for (size_t i = 1; i < ring.size(); i++)
 		path.lineTo(ring[i].first, ring[i].second);
 	path.close();
 }
@@ -283,17 +283,19 @@ inline void mvtAddPathRing(SkPath& path, const coordinates& ring) {
 inline bool mvtSplitRing(coordinates& ring, std::vector<coordinates>& result) {
 	if (ring.size() < 3)
 		return false;
-	const size_t size = ring.size() - (ring.front() == ring.back());
+	size_t size = ring.size();
+	if (ring.front() == ring.back())
+		size--;
 	std::map<int_pair, size_t> positions;
 	size_t end = 0;
 	bool split = false;
-	for (size_t i = 0; i < size; ++i) {
+	for (size_t i = 0; i < size; i++) {
 		const auto& point = ring[i];
 		auto inserted = positions.emplace(point, end);
 		if (inserted.second) {
 			if (end != i)
 				ring[end] = point;
-			++end;
+			end++;
 			continue;
 		}
 		const size_t start = inserted.first->second;
@@ -302,7 +304,7 @@ inline bool mvtSplitRing(coordinates& ring, std::vector<coordinates>& result) {
 			if (mvtSignedRingArea2(loop) != 0)
 				result.push_back(std::move(loop));
 		}
-		for (size_t j = start + 1; j < end; ++j)
+		for (size_t j = start + 1; j < end; j++)
 			positions.erase(ring[j]);
 		end = start + 1;
 		split = true;
@@ -316,7 +318,7 @@ inline bool mvtSplitRing(coordinates& ring, std::vector<coordinates>& result) {
 inline bool mvtSimplifyRings(SkPath& path, std::vector<coordinates>& rings) {
 	// Repeat on the integer grid when intersections introduced fractional vertices
 	// or touching contours. Simplification alone may leave self-tangencies.
-	for (int pass = 0; pass < 2; ++pass) {
+	for (int pass = 0; pass < 2; pass++) {
 		SkPath simplified;
 		if (!Simplify(path, &simplified))
 			return pass > 0;
@@ -327,7 +329,8 @@ inline bool mvtSimplifyRings(SkPath& path, std::vector<coordinates>& rings) {
 		SkPoint points[4];
 		for (auto verb = iter.next(points); verb != SkPath::kDone_Verb; verb = iter.next(points)) {
 			if (verb == SkPath::kClose_Verb) {
-				changed |= mvtSplitRing(ring, result);
+				if (mvtSplitRing(ring, result))
+					changed = true;
 				ring.clear();
 				continue;
 			}
@@ -335,7 +338,8 @@ inline bool mvtSimplifyRings(SkPath& path, std::vector<coordinates>& rings) {
 				return pass > 0;
 			const auto& p = points[verb == SkPath::kMove_Verb ? 0 : 1];
 			const int_pair point(std::lround(p.x()), std::lround(p.y()));
-			changed |= point.first != p.x() || point.second != p.y();
+			if (point.first != p.x() || point.second != p.y())
+				changed = true;
 			ring.push_back(point);
 		}
 		rings.swap(result);
@@ -389,7 +393,7 @@ inline bool mvtRingContainsPoint(const coordinates& ring, const SkPoint& point) 
 inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 	SkPath path;
 	path.setFillType(evenOdd ? SkPathFillType::kEvenOdd : SkPathFillType::kWinding);
-	for (size_t i = 0; i < rings.size(); ++i) {
+	for (size_t i = 0; i < rings.size(); i++) {
 		auto& ring = rings[i];
 		// Keep the original OBF ring roles if Skia cannot simplify the path.
 		if ((mvtSignedRingArea2(ring) > 0) != (i == 0))
@@ -423,7 +427,7 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 	std::vector<RingInfo> order;
 	order.reserve(rings.size());
 	SkRect totalBounds = SkRect::MakeEmpty();
-	for (size_t i = 0; i < rings.size(); ++i) {
+	for (size_t i = 0; i < rings.size(); i++) {
 		const auto& ring = rings[i];
 		SkRect bounds = SkRect::MakeLTRB(ring.front().first, ring.front().second, ring.front().first, ring.front().second);
 		for (const auto& p : ring) {
@@ -440,7 +444,8 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 	});
 	quad_tree<int> parents(totalBounds);
 	std::vector<int> candidates;
-	for (int i = 0; i < static_cast<int>(order.size()); ++i) {
+	const int ringCount = static_cast<int>(order.size());
+	for (int i = 0; i < ringCount; i++) {
 		auto& info = order[i];
 		auto& ring = rings[info.index];
 		parents.query_in_box(info.bounds, candidates);
@@ -472,7 +477,7 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 	}
 	std::vector<coordinates> ordered;
 	ordered.reserve(rings.size());
-	for (int i = 0; i < static_cast<int>(order.size()); ++i) {
+	for (int i = 0; i < ringCount; i++) {
 		if (order[i].outer != i)
 			continue;
 		for (int j = i; j >= 0; j = order[j].nextHole)
@@ -602,7 +607,7 @@ inline std::string buildMapboxVectorTile(
 			feature.set_id(obj.id);
 			for (const auto& ring : rings) {
 				isCycle = ring.front() == ring.back();
-				feature.add_ring(ring.size() + !isCycle);
+				feature.add_ring(isCycle ? ring.size() : ring.size() + 1);
 				for (const auto& p : ring) {
 					feature.set_point(p.first, p.second);
 				}
@@ -610,7 +615,7 @@ inline std::string buildMapboxVectorTile(
 					feature.set_point(ring.front().first, ring.front().second);
 			}
 			addObjectDataToMapboxVectorTile(feature, obj, center, osmandLayer, key_index, value_index, int_value_index);
-	        feature.commit();
+			feature.commit();
 		} else if (!isPoint || !isArea) {
 			if ((isCycle && size < 3) || size < 2)
 				continue;
