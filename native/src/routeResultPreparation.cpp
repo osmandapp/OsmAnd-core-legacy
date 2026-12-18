@@ -1634,6 +1634,21 @@ void replaceConfusingKeepTurnsWithLaneTurn(SHARED_PTR<RouteSegmentResult> & curr
     }
 }
 
+void muteKeepBeforeTurnToSameSide(SHARED_PTR<RouteSegmentResult>& currentSegment, SHARED_PTR<RouteSegmentResult>& nextSegment) {
+    const auto& current = currentSegment->turnType;
+    const auto& next = nextSegment->turnType;
+    if (!current || !next || !(current->keepLeft() || current->keepRight())
+            || TurnType::isKeepDirectionTurn(next->getValue()) || isMotorway(currentSegment)) {
+        return;
+    }
+    int active = current->getActiveCommonLaneTurn();
+    bool left = current->keepLeft() && TurnType::isLeftTurn(next->getValue()) && TurnType::isLeftTurn(active);
+    bool right = current->keepRight() && TurnType::isRightTurn(next->getValue()) && TurnType::isRightTurn(active);
+    if (left || right) {
+        current->setSkipToSpeak(true);
+    }
+}
+
 void determineTurnsToMerge(bool leftside, vector<SHARED_PTR<RouteSegmentResult> >& result) {
     SHARED_PTR<RouteSegmentResult> nextSegment = nullptr;
     double dist = 0;
@@ -1661,6 +1676,7 @@ void determineTurnsToMerge(bool leftside, vector<SHARED_PTR<RouteSegmentResult> 
                     inferCommonActiveLane(currentSegment->turnType, nextSegment->turnType);
                     merged = true;
                     replaceConfusingKeepTurnsWithLaneTurn(currentSegment, leftside);
+                    muteKeepBeforeTurnToSameSide(currentSegment, nextSegment);
                 }
             }
             if (!merged) {
