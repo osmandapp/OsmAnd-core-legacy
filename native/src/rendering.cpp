@@ -399,6 +399,15 @@ const std::string* getLocalizedName(MapDataObject* obj, RenderingContext* rc, co
 		return nullptr;
 	}
 	const std::string* name = getObjectName(obj, tag + ":" + locale);
+	// Chinese names: zh-hans, then zh-hant stand in for zh; zh stands in for zh-hans and zh-hant
+	if (name == nullptr && locale == "zh") {
+		name = getObjectName(obj, tag + ":zh-hans");
+		if (name == nullptr) {
+			name = getObjectName(obj, tag + ":zh-hant");
+		}
+	} else if (name == nullptr && (locale == "zh-hans" || locale == "zh-hant")) {
+		name = getObjectName(obj, tag + ":zh");
+	}
 	if (name == nullptr && isHanReader(locale)) {
 		// Chinese and Japanese readers read Han characters: a Korean name in Hanja or a native name
 		// written in Han characters is shown instead of the English or transliterated one
