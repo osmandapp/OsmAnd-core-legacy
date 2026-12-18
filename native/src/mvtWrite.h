@@ -510,9 +510,10 @@ inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
 
 // Temporary workaround until river geometry is fixed in the basemap.
 inline bool mvtSkipBasemapRiver(const FoundMapDataObject& found, int dataZoom) {
+	if (dataZoom < 9 || found.obj->id >= 0 || !found.ind || !found.obj->contains("waterway", "river"))
+		return false;
 	const auto* index = static_cast<const MapIndex*>(found.ind);
-	return dataZoom >= 9 && index && found.obj->contains("waterway", "river") &&
-		index->name.find("basemap") != std::string::npos;
+	return index->name.find("basemap") != std::string::npos;
 }
 
 inline std::string buildMapboxVectorTile(
