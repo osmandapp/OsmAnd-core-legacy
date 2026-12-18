@@ -16,6 +16,7 @@
 #include <vtzero/index.hpp>
 
 #include "CommonCollections.h"
+#include "binaryRead.h"
 #include "commonOsmAndCore.h"
 
 typedef vtzero::key_index<std::unordered_map> KeyIdx;
@@ -502,6 +503,13 @@ inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
 		feature.add_property(keyIdx("hide_caption"), valueIdx("yes")); // out-of-tile (later parsed by style)
 }
 
+// Temporary workaround until river geometry is fixed in the basemap.
+inline bool mvtSkipBasemapRiver(const FoundMapDataObject& found, int dataZoom) {
+	const auto* index = static_cast<const MapIndex*>(found.ind);
+	return dataZoom >= 9 && index && found.obj->contains("waterway", "river") &&
+		index->name.find("basemap") != std::string::npos;
+}
+
 inline std::string buildMapboxVectorTile(
 	std::vector<FoundMapDataObject>& foundMapDataObjects, int x, int y, int mapZoom, int dataZoom) {
 	int s = 31 - mapZoom;
@@ -528,6 +536,8 @@ inline std::string buildMapboxVectorTile(
 	std::vector<coordinates> polylines;
 	auto LABEL_SHIFT = 31 - LABEL_ZOOM_ENCODE;
 	for (auto& foundMapDataObject : foundMapDataObjects) {
+		if (mvtSkipBasemapRiver(foundMapDataObject, dataZoom))
+			continue;
 		auto& obj = *foundMapDataObject.obj;
 	    int layer_idx = obj.getSimpleLayer() + 1;
 		if (layer_idx < 0 || layer_idx > 2)
