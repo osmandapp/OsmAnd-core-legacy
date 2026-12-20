@@ -1232,9 +1232,19 @@ bool containsAll(vector<int> a, vector<int> b) {
 	return true;
 }
 
+bool isFootOrCycleWay(const SHARED_PTR<RouteSegmentResult>& r) {
+    string highway = r->object->getHighway();
+    return highway == "footway" || highway == "path" || highway == "cycleway"
+        || highway == "pedestrian" || highway == "steps" || highway == "bridleway";
+}
+
 SHARED_PTR<TurnType> attachKeepLeftInfoAndLanes(bool leftSide, SHARED_PTR<RouteSegmentResult>& prevSegm, SHARED_PTR<RouteSegmentResult>& currentSegm,
                                                 bool twiceRoadPresent, float prevBearingEnd) {
     auto attachedRoutes = currentSegm->getAttachedRoutes(currentSegm->getStartPointIndex());
+    // A sidewalk or crossing that leaves a road is not a branch of that road to keep left or right of (#20765)
+    if (!isFootOrCycleWay(prevSegm) && !isFootOrCycleWay(currentSegm)) {
+        attachedRoutes.erase(std::remove_if(attachedRoutes.begin(), attachedRoutes.end(), isFootOrCycleWay), attachedRoutes.end());
+    }
     if (attachedRoutes.empty()) {
         return nullptr;
     }
@@ -2275,6 +2285,25 @@ void muteAndRemoveTurns(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
     }
 }
 
+// Lanes made up from the attached roads count sidewalks and cycleways as lanes, so a cyclist keeps only
+// lanes tagged with turn:lanes on the road before the turn, and a pedestrian gets none (#20765)
+void removeLanesForNonDrivingProfile(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
+    GeneralRouterProfile profile = ctx->config->router->getProfile();
+    if (profile != GeneralRouterProfile::BICYCLE && profile != GeneralRouterProfile::PEDESTRIAN) {
+        return;
+    }
+    for (int i = 0; i < result.size(); i++) {
+        auto& t = result[i]->turnType;
+        if (!t || t->getLanes().empty()) {
+            continue;
+        }
+        bool tagged = profile == GeneralRouterProfile::BICYCLE && i > 0 && !getTurnLanesString(result[i - 1]).empty();
+        if (!tagged) {
+            t->setLanes(vector<int>());
+        }
+    }
+}
+
 void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
     for (int i = 0; i < result.size(); i ++) {
         const auto& turnType = getTurnInfo(result, i, ctx->leftSideNavigation);
@@ -2286,6 +2315,7 @@ void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
     justifyUTurns(ctx->leftSideNavigation, result);
     avoidKeepForThroughMoving(result);
     muteAndRemoveTurns(ctx, result);
+    removeLanesForNonDrivingProfile(ctx, result);
     addTurnInfoDescriptions(result);
 }
 
