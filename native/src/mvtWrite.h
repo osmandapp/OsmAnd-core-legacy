@@ -354,7 +354,7 @@ inline bool mvtSimplifyRings(SkPath& path, std::vector<coordinates>& rings) {
 }
 
 // A scanline between integer vertex heights gives a point strictly inside a ring.
-inline SkPoint mvtRingInteriorPoint(const coordinates& ring, const SkRect& bounds) {
+inline std::pair<double, double> mvtRingInteriorPoint(const coordinates& ring, const SkRect& bounds) {
 	std::vector<double> crossings;
 	for (double y = bounds.top() + 0.5; y < bounds.bottom(); y += 1.0) {
 		crossings.clear();
@@ -367,22 +367,23 @@ inline SkPoint mvtRingInteriorPoint(const coordinates& ring, const SkRect& bound
 		std::sort(crossings.begin(), crossings.end());
 		for (size_t i = 1; i < crossings.size(); i += 2) {
 			if (crossings[i - 1] < crossings[i])
-				return SkPoint::Make((crossings[i - 1] + crossings[i]) * 0.5, y);
+				return {(crossings[i - 1] + crossings[i]) * 0.5, y};
 		}
 	}
-	return SkPoint::Make(ring.front().first, ring.front().second);
+	return {ring.front().first, ring.front().second};
 }
 
-inline bool mvtRingContainsPoint(const coordinates& ring, const SkPoint& point) {
+inline bool mvtRingContainsPoint(const coordinates& ring, const std::pair<double, double>& point) {
 	int winding = 0;
 	auto prev = ring.back();
-	const double y = point.y();
+	const double y = point.second;
 	for (const auto& p : ring) {
 		if ((prev.second > y) != (p.second > y)) {
 			const double x = prev.first + (y - prev.second) * (p.first - prev.first) / (p.second - prev.second);
-			if (point.x() == x)
+			// Allow for rounding in the intersection calculation (MVT coordinate units).
+			if (std::abs(point.first - x) <= 1e-9)
 				return true;
-			if (point.x() < x)
+			if (point.first < x)
 				winding += p.second > prev.second ? 1 : -1;
 		}
 		prev = p;
@@ -450,7 +451,7 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 		auto& ring = rings[info.index];
 		parents.query_in_box(info.bounds, candidates);
 		int parent = -1;
-		SkPoint point;
+		std::pair<double, double> point;
 		bool hasPoint = false;
 		for (int j : candidates) {
 			if (j <= parent || !order[j].bounds.contains(info.bounds))
