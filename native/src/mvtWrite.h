@@ -42,8 +42,8 @@ inline int scaleToTile(int coord, int tileStart, int shift) {
 	return (delta >> shift) + ((delta >> (shift - 1)) & 1);
 }
 
-inline bool scalePoint(std::pair<int, int>& point, std::pair<int, int> prevPoint,
-	std::pair<int, int> tileCorner, int shift) {
+inline bool scalePoint(std::pair<int, int>& point, const std::pair<int, int>& prevPoint,
+                       const std::pair<int, int>& tileCorner, int shift) {
 	point.first = scaleToTile(point.first, tileCorner.first, shift);
 	point.second = scaleToTile(point.second, tileCorner.second, shift);
 	if (point == prevPoint)
@@ -51,14 +51,15 @@ inline bool scalePoint(std::pair<int, int>& point, std::pair<int, int> prevPoint
 	return true;
 }
 
-inline int computeOutCode(std::pair<int, int> p, std::pair<int, int> topLeft, std::pair<int, int> bottomRight) {
+inline int computeOutCode(const std::pair<int, int>& p, const std::pair<int, int>& topLeft,
+                          const std::pair<int, int>& bottomRight) {
 	int result =
 		(p.first < topLeft.first ? 1 : 0) | (p.first > bottomRight.first ? 2 : 0)
 		| (p.second < topLeft.second ? 4 : 0) | (p.second > bottomRight.second ? 8 : 0);
 	return result;
 }
 
-inline std::pair<int, int> getIntersectionX(std::pair<int, int> p0, std::pair<int, int> p1, int limit) {
+inline std::pair<int, int> getIntersectionX(const std::pair<int, int>& p0, const std::pair<int, int>& p1, int limit) {
 	std::pair<int, int> result;
 	int64_t dx = p1.first - p0.first;
 	auto offset = dx / 2;
@@ -68,7 +69,7 @@ inline std::pair<int, int> getIntersectionX(std::pair<int, int> p0, std::pair<in
 	return result;
 }
 
-inline std::pair<int, int> getIntersectionY(std::pair<int, int> p0, std::pair<int, int> p1, int limit) {
+inline std::pair<int, int> getIntersectionY(const std::pair<int, int>& p0, const std::pair<int, int>& p1, int limit) {
 	std::pair<int, int> result;
 	int64_t dy = p1.second - p0.second;
 	auto offset = dy / 2;
@@ -78,8 +79,8 @@ inline std::pair<int, int> getIntersectionY(std::pair<int, int> p0, std::pair<in
 	return result;
 }
 
-inline std::pair<int, int> getIntersection(int code, std::pair<int, int> p0, std::pair<int, int> p1,
-	std::pair<int, int> topLeft, std::pair<int, int> bottomRight) {
+inline std::pair<int, int> getIntersection(int code, const std::pair<int, int>& p0, const std::pair<int, int>& p1,
+                                           const std::pair<int, int>& topLeft, const std::pair<int, int>& bottomRight) {
 	if ((code & 1) > 0)
 		return getIntersectionX(p0, p1, topLeft.first);
 	if ((code & 2) > 0)
@@ -89,8 +90,8 @@ inline std::pair<int, int> getIntersection(int code, std::pair<int, int> p0, std
 	return getIntersectionY(p0, p1, bottomRight.second);
 }
 
-inline void clipPolylineForTile(const coordinates& polyline, std::pair<int, int> topLeft,
-	std::pair<int, int> bottomRight, std::pair<int, int> tileCorner, int shift,
+inline void clipPolylineForTile(const coordinates& polyline, const std::pair<int, int>& topLeft,
+	const std::pair<int, int>& bottomRight, const std::pair<int, int>& tileCorner, int shift,
 	std::vector<coordinates>& result, std::pair<int, int>& center) {
 	result.clear();
 	if (polyline.size() < 2)
@@ -225,8 +226,8 @@ inline bool clipPolygonAgainstEdge(const coordinates& polygon,
 	return true;
 }
 
-inline void clipPolygonForTile(const coordinates& polygon, std::pair<int, int> topLeft,
-	std::pair<int, int> bottomRight, std::pair<int, int> tileCorner, int shift,
+inline void clipPolygonForTile(const coordinates& polygon, const std::pair<int, int>& topLeft,
+	const std::pair<int, int>& bottomRight, const std::pair<int, int>& tileCorner, int shift,
 	coordinates& temp, coordinates& result, std::pair<int, int>& center) {
 	result.clear();
 	const auto size = polygon.size();
@@ -486,7 +487,7 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 }
 
 inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
-	MapDataObject& obj, std::pair<int, int> center, const std::string& osmandLayer,
+	MapDataObject& obj, const std::pair<int, int>& center, const std::string& osmandLayer,
 	KeyIdx& keyIdx, ValueIdx& valueIdx, IntValueIdx& intValueIdx) {
 
 	for (const auto& tag : obj.types)
