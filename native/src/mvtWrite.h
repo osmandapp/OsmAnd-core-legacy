@@ -1,12 +1,10 @@
 #ifndef _OSMAND_MVT_WRITE_H
 #define _OSMAND_MVT_WRITE_H
 
-#include <stdio.h>
 #include <stdlib.h>
 
 #include <algorithm>
 #include <cmath>
-#include <fstream>
 #include <map>
 #include <string>
 
@@ -15,7 +13,6 @@
 #include <vtzero/builder.hpp>
 #include <vtzero/index.hpp>
 
-#include "CommonCollections.h"
 #include "binaryRead.h"
 #include "commonOsmAndCore.h"
 
@@ -23,13 +20,13 @@ typedef vtzero::key_index<std::unordered_map> KeyIdx;
 typedef vtzero::value_index<vtzero::string_value_type, std::string, std::unordered_map> ValueIdx;
 typedef vtzero::value_index<vtzero::sint_value_type, int32_t, std::unordered_map> IntValueIdx;
 
-static const int MAX_MVT_TILES_ZOOM = 15;
-static const int MVT_TILE_EXTENT_SHIFT = 12;
-static const int MVT_TILE_WIDTH = 1 << MVT_TILE_EXTENT_SHIFT; // 4096
-static const int MVT_TILE_PIXEL_SIZE = 512;
-static const int MVT_POLYGON_MIN_SIZE = 75; // polygonMinSizeToDisplay in default.render.xml
-static const int MVT_POLYGON_FILTER_MIN_ZOOM = 9;
-static const int MVT_POLYGON_FILTER_MAX_ZOOM = 14;
+static constexpr int MAX_MVT_TILES_ZOOM = 15;
+static constexpr int MVT_TILE_EXTENT_SHIFT = 12;
+static constexpr int MVT_TILE_WIDTH = 1 << MVT_TILE_EXTENT_SHIFT; // 4096
+static constexpr int MVT_TILE_PIXEL_SIZE = 512;
+static constexpr int MVT_POLYGON_MIN_SIZE = 75; // polygonMinSizeToDisplay in default.render.xml
+static constexpr int MVT_POLYGON_FILTER_MIN_ZOOM = 9;
+static constexpr int MVT_POLYGON_FILTER_MAX_ZOOM = 14;
 
 inline int scaleToTile(int coord, int tileStart, int shift) {
 	int delta = coord - tileStart;
@@ -39,8 +36,8 @@ inline int scaleToTile(int coord, int tileStart, int shift) {
 		return delta * (1u << (-shift));
 	if (delta < 0)
 	{
-        auto udelta = (1u << 31) + static_cast<unsigned int>(delta);
-        return static_cast<int>((udelta >> shift) + ((udelta >> (shift - 1)) & 1) - (1u << (31 - shift)));
+        auto uDelta = (1u << 31) + static_cast<unsigned int>(delta);
+        return static_cast<int>((uDelta >> shift) + ((uDelta >> (shift - 1)) & 1) - (1u << (31 - shift)));
 	}
 	return (delta >> shift) + ((delta >> (shift - 1)) & 1);
 }
@@ -103,7 +100,6 @@ inline void clipPolylineForTile(const coordinates& polyline, std::pair<int, int>
 	segment.reserve(size);
     auto prevPoint = polyline[0];
 	std::pair<int, int> sm(INT32_MIN, INT32_MIN);
-	std::pair<int, int> m;
 	int prevCode = computeOutCode(prevPoint, topLeft, bottomRight);
 	int64_t sumX = prevPoint.first;
 	int64_t sumY = prevPoint.second;
@@ -133,7 +129,7 @@ inline void clipPolylineForTile(const coordinates& polyline, std::pair<int, int>
 		}
 		if (accept) {
 			bool isEmpty = segment.empty();
-			m = p0;
+			std::pair<int, int> m = p0;
 			if (isEmpty)
 				sm = {INT32_MIN, INT32_MIN};
 			bool withPoint = scalePoint(m, sm, tileCorner, shift);
@@ -533,18 +529,17 @@ inline std::string buildMapboxVectorTile(
 	vtzero::tile_builder tile;
 
 	vtzero::layer_builder layer{tile, "osmand"};
-	const std::string osmandLayers[] = {"tunnel_layer", "ground_layer", "bridge_layer"};
 	KeyIdx key_index(layer);
 	ValueIdx value_index(layer);
 	IntValueIdx int_value_index(layer);
 
-	size_t i;
 	std::pair<int, int> center, empty;
 	coordinates temp;
 	coordinates polygon;
 	std::vector<coordinates> polylines;
 	auto LABEL_SHIFT = 31 - LABEL_ZOOM_ENCODE;
 	for (auto& foundMapDataObject : foundMapDataObjects) {
+		const std::string osmandLayers[] = {"tunnel_layer", "ground_layer", "bridge_layer"};
 		if (mvtSkipBasemapRiver(foundMapDataObject, dataZoom))
 			continue;
 		auto& obj = *foundMapDataObject.obj;
