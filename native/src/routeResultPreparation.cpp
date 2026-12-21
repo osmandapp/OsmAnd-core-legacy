@@ -677,6 +677,7 @@ std::array<int, 3> findActiveIndex(SHARED_PTR<RouteSegmentResult> prevSegm, SHAR
 
 vector<int> getTurnLanesInfo(SHARED_PTR<RouteSegmentResult>& prevSegm, SHARED_PTR<RouteSegmentResult>& currentSegm, int mainTurnType) {
     string turnLanes = getTurnLanesString(prevSegm);
+    bool inherited = turnLanes.empty();
     vector<int> lanesArray;
     if (turnLanes.empty()) {
         if (prevSegm->turnType && !prevSegm->turnType->getLanes().empty() && prevSegm->distance < 60) {
@@ -735,6 +736,10 @@ vector<int> getTurnLanesInfo(SHARED_PTR<RouteSegmentResult>& prevSegm, SHARED_PT
     if (!isSet) {
         // Manually set the allowed lanes.
         isSet = setAllowedLanes(mainTurnType, lanesArray);
+    }
+    if (!isSet && inherited) {
+        // Lanes taken over from the previous turn that allow none of this turn would show no lane to take (#20765)
+        return vector<int>();
     }
     return lanesArray;
 }
@@ -2285,21 +2290,14 @@ void muteAndRemoveTurns(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
     }
 }
 
-// Lanes made up from the attached roads count sidewalks and cycleways as lanes, so a cyclist keeps only
-// lanes tagged with turn:lanes on the road before the turn, and a pedestrian gets none (#20765)
-void removeLanesForNonDrivingProfile(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
-    GeneralRouterProfile profile = ctx->config->router->getProfile();
-    if (profile != GeneralRouterProfile::BICYCLE && profile != GeneralRouterProfile::PEDESTRIAN) {
+// A pedestrian does not use lanes (#20765)
+void removeLanesForPedestrian(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
+    if (ctx->config->router->getProfile() != GeneralRouterProfile::PEDESTRIAN) {
         return;
     }
-    for (int i = 0; i < result.size(); i++) {
-        auto& t = result[i]->turnType;
-        if (!t || t->getLanes().empty()) {
-            continue;
-        }
-        bool tagged = profile == GeneralRouterProfile::BICYCLE && i > 0 && !getTurnLanesString(result[i - 1]).empty();
-        if (!tagged) {
-            t->setLanes(vector<int>());
+    for (auto& r : result) {
+        if (r->turnType) {
+            r->turnType->setLanes(vector<int>());
         }
     }
 }
@@ -2315,7 +2313,7 @@ void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
     justifyUTurns(ctx->leftSideNavigation, result);
     avoidKeepForThroughMoving(result);
     muteAndRemoveTurns(ctx, result);
-    removeLanesForNonDrivingProfile(ctx, result);
+    removeLanesForPedestrian(ctx, result);
     addTurnInfoDescriptions(result);
 }
 
