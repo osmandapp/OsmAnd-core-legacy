@@ -704,7 +704,8 @@ inline std::string buildMapboxVectorTile(
 				}
 			}
 			if (withSegments) {
-				addObjectDataToMapboxVectorTile(*feature, obj, center, osmandLayer, key_index, value_index, int_value_index);
+				addObjectDataToMapboxVectorTile(*feature, obj, center, osmandLayer, key_index, value_index,
+				                                int_value_index);
 				feature->commit();
 			}
         }
