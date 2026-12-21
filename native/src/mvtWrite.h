@@ -402,7 +402,8 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 		mvtAddPathRing(path, ring);
 	}
 	if (!mvtSimplifyRings(path, rings)) {
-		if (mvtSignedRingArea2(rings.front()) == 0)
+		const int64_t outerArea2 = mvtSignedRingArea2(rings.front());
+		if (outerArea2 == 0)
 			rings.clear();
 		else
 			rings.erase(std::remove_if(rings.begin() + 1, rings.end(), [](const coordinates& ring) {
@@ -430,7 +431,8 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 	SkRect totalBounds = SkRect::MakeEmpty();
 	for (size_t i = 0; i < rings.size(); i++) {
 		const auto& ring = rings[i];
-		SkRect bounds = SkRect::MakeLTRB(ring.front().first, ring.front().second, ring.front().first, ring.front().second);
+		SkRect bounds = SkRect::MakeLTRB(ring.front().first, ring.front().second,
+		                                 ring.front().first, ring.front().second);
 		for (const auto& p : ring) {
 			bounds.fLeft = std::min(bounds.fLeft, static_cast<float>(p.first));
 			bounds.fTop = std::min(bounds.fTop, static_cast<float>(p.second));
