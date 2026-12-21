@@ -271,8 +271,9 @@ inline int64_t mvtSignedRingArea2(const coordinates& ring) {
 
 inline void mvtAddPathRing(SkPath& path, const coordinates& ring) {
 	path.moveTo(ring.front().first, ring.front().second);
-	for (size_t i = 1; i < ring.size(); i++)
+	for (size_t i = 1; i < ring.size(); i++) {
 		path.lineTo(ring[i].first, ring[i].second);
+	}
 	path.close();
 }
 
@@ -301,8 +302,9 @@ inline bool mvtSplitRing(coordinates& ring, std::vector<coordinates>& result) {
 			if (mvtSignedRingArea2(loop) != 0)
 				result.push_back(std::move(loop));
 		}
-		for (size_t j = start + 1; j < end; j++)
+		for (size_t j = start + 1; j < end; j++) {
 			positions.erase(ring[j]);
+		}
 		end = start + 1;
 		split = true;
 	}
@@ -344,8 +346,9 @@ inline bool mvtSimplifyRings(SkPath& path, std::vector<coordinates>& rings) {
 			break;
 		path.reset();
 		path.setFillType(SkPathFillType::kEvenOdd);
-		for (const auto& r : rings)
+		for (const auto& r : rings) {
 			mvtAddPathRing(path, r);
+		}
 	}
 	return true;
 }
@@ -480,8 +483,9 @@ inline void mvtNormalizePolygon(std::vector<coordinates>& rings, bool evenOdd) {
 	for (int i = 0; i < ringCount; i++) {
 		if (order[i].outer != i)
 			continue;
-		for (int j = i; j >= 0; j = order[j].nextHole)
+		for (int j = i; j >= 0; j = order[j].nextHole) {
 			ordered.push_back(std::move(rings[order[j].index]));
+		}
 	}
 	rings.swap(ordered);
 }
@@ -490,10 +494,12 @@ inline void addObjectDataToMapboxVectorTile(vtzero::feature_builder& feature,
 	MapDataObject& obj, const std::pair<int, int>& center, const std::string& osmandLayer,
 	KeyIdx& keyIdx, ValueIdx& valueIdx, IntValueIdx& intValueIdx) {
 
-	for (const auto& tag : obj.types)
+	for (const auto& tag : obj.types) {
 		feature.add_property(keyIdx(tag.first), valueIdx(tag.second));
-	for (const auto& tag : obj.additionalTypes)
+	}
+	for (const auto& tag : obj.additionalTypes) {
 		feature.add_property(keyIdx(tag.first), valueIdx(tag.second));
+	}
 	// feature.add_property(keyIdx("osmand_layer"), valueIdx(osmandLayer)); // flatten into single layer
 	for (const auto& name : obj.namesOrder)
 	{
