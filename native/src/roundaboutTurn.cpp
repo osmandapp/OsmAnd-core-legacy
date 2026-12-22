@@ -95,10 +95,54 @@ SHARED_PTR<TurnType> RoundaboutTurn::processRoundaboutTurn() {
         }
     }
     // combine all roundabouts
-    auto t = TurnType::getPtrExitTurn(exit, 0, leftSide);
+    auto t = TurnType::getPtrExitTurn(exit, 0, isClockwise(leftSide));
     float turnAngle = calculateRoundaboutTurnAngle(last, firstRoundabout, lastRoundabout, -1);
     t->setTurnAngle(turnAngle);
     return t;
+}
+
+// least total turn (degrees) along the passed roundabout part to trust its direction
+static const double MIN_ROUNDABOUT_TURN_SUM = 30;
+
+// Direction the route goes round, taken from the geometry of the roundabout ways it passes:
+// junction=circular may be two-way (#13497), so the driving side alone is not enough.
+// Returns defaultValue when the passed part turns too little to tell.
+bool RoundaboutTurn::isClockwise(bool defaultValue) {
+    double turnSum = 0;
+    int64_t px = 0, py = 0;
+    double pdx = 0, pdy = 0;
+    bool hasPoint = false, hasDirection = false;
+    for (int j = iteration; j < routeSegmentResults.size(); j++) {
+        const auto& s = routeSegmentResults[j];
+        if (!s->object->roundabout()) {
+            break;
+        }
+        bool plus = s->getStartPointIndex() < s->getEndPointIndex();
+        for (int k = s->getStartPointIndex(); ; k = plus ? k + 1 : k - 1) {
+            int64_t x = s->object->pointsX[k];
+            int64_t y = s->object->pointsY[k];
+            if (hasPoint && (x != px || y != py)) {
+                double dx = (double)(x - px), dy = (double)(y - py);
+                if (hasDirection) {
+                    turnSum += atan2(pdx * dy - pdy * dx, pdx * dx + pdy * dy) * 180 / M_PI;
+                }
+                pdx = dx;
+                pdy = dy;
+                hasDirection = true;
+            }
+            px = x;
+            py = y;
+            hasPoint = true;
+            if (k == s->getEndPointIndex()) {
+                break;
+            }
+        }
+    }
+    if (std::abs(turnSum) < MIN_ROUNDABOUT_TURN_SUM) {
+        return defaultValue;
+    }
+    // y31 grows to the south, so a positive turn is clockwise on the map
+    return turnSum > 0;
 }
 
 float RoundaboutTurn::calculateRoundaboutTurnAngle(const SHARED_PTR<RouteSegmentResult>& last,

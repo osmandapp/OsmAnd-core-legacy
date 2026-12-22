@@ -462,7 +462,7 @@ SHARED_PTR<vector<uint32_t>> filterDirectionTags(const SHARED_PTR<RoutingIndex>&
 }
 
 double GeneralRouter::evaluateCache(RouteDataObjectAttribute attr, const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types,
-									double def, bool extra, bool filter) {
+									double def, bool extra, bool filter, bool directional) {
 	auto regCacheIt = cacheEval[(unsigned int)attr].find(reg);
 	MAP_INTV_DOUBLE* regCache;
 	if (regCacheIt == cacheEval[(unsigned int)attr].end()) {
@@ -481,7 +481,8 @@ double GeneralRouter::evaluateCache(RouteDataObjectAttribute attr, const SHARED_
 	if (filter) {
 		ptr = filterDirectionTags(reg, types, extra);
 	}
-	double res = getObjContext(attr).evaluateDouble(reg, ptr != nullptr ? *ptr : types, def);
+	double res = getObjContext(attr).evaluateDouble(reg, ptr != nullptr ? *ptr : types, def,
+													 directional ? (extra ? 1 : -1) : 0);
 	types.push_back(extra ? 1 : 0);
 	(*regCache)[types] = res;
 	types.pop_back();
@@ -549,12 +550,12 @@ double GeneralRouter::defineRoutingObstacle(const SHARED_PTR<RouteDataObject>& r
 }
 
 double GeneralRouter::defineRoutingSpeed(const SHARED_PTR<RouteDataObject>& road, bool dir) {
-	double spd = evaluateCache(RouteDataObjectAttribute::ROAD_SPEED, road->region, road->types, defaultSpeed, dir, false);
+	double spd = evaluateCache(RouteDataObjectAttribute::ROAD_SPEED, road->region, road->types, defaultSpeed, dir, false, true);
 	return max(min(spd, maxSpeed), minSpeed);
 }
 
 double GeneralRouter::defineVehicleSpeed(const SHARED_PTR<RouteDataObject>& road, bool dir) {
-	double spd = evaluateCache(RouteDataObjectAttribute::ROAD_SPEED, road->region, road->types, defaultSpeed, dir, false);
+	double spd = evaluateCache(RouteDataObjectAttribute::ROAD_SPEED, road->region, road->types, defaultSpeed, dir, false, true);
 	return max(min(spd, maxVehicleSpeed), minSpeed);
 }
 
@@ -566,8 +567,7 @@ double GeneralRouter::definePenaltyTransition(const SHARED_PTR<RouteDataObject>&
 }
 
 double GeneralRouter::defineSpeedPriority(const SHARED_PTR<RouteDataObject>& road, bool dir) {
-	evaluateCache(RouteDataObjectAttribute::ROAD_PRIORITIES, road, 1.);
-	return evaluateCache(RouteDataObjectAttribute::ROAD_PRIORITIES, road->region, road->types, 1., dir, false);
+	return evaluateCache(RouteDataObjectAttribute::ROAD_PRIORITIES, road->region, road->types, 1., dir, false, true);
 }
 
 double GeneralRouter::defineDestinationPriority(const SHARED_PTR<RouteDataObject>& road) {
@@ -701,6 +701,25 @@ dynbitset RouteAttributeContext::convert(const SHARED_PTR<RoutingIndex>& reg, st
 		increaseSize(b, (uint)router->universalRules.size()).set(vl);
 	}
 	return b;
+}
+
+// X:forward=v (X:backward=v) of direction dir replaces general X=*
+void RouteAttributeContext::applyDirectionalTags(const SHARED_PTR<RoutingIndex>& reg, std::vector<uint32_t>& types,
+												 bool dir, dynbitset& b) {
+	int dirSign = dir ? 1 : -1;
+	for (uint32_t type : types) {
+		if (type >= reg->routeEncodingRules.size() || reg->routeEncodingRules[type].isForward() != dirSign) {
+			continue;
+		}
+		auto& r = reg->routeEncodingRules[type];
+		string tag = r.getNonDirectionalTag();
+		uint vl = router->registerTagValueAttribute(tag_value(tag, r.getValue()));
+		const dynbitset& general = router->tagRuleMask[tag];
+		for (size_t i = general.find_first(); i != dynbitset::npos && i < b.size(); i = general.find_next(i)) {
+			b.reset(i);
+		}
+		increaseSize(b, vl + 1).set(vl);
+	}
 }
 
 double RouteAttributeEvalRule::eval(dynbitset& types, ParameterContext& paramContext, GeneralRouter* router) {
