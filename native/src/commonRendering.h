@@ -155,6 +155,7 @@ struct TextDrawInfo {
 	bool drawOnPath;
 	// "left" / "right" of the path direction: keep that orientation instead of flipping for readability
 	std::string textTopSide;
+	std::string textPlacement;
 	SkPath* path;
 	float pathRotate;
 	float vOffset;

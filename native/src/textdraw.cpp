@@ -160,6 +160,7 @@ void fillTextProperties(RenderingContext* rc, SHARED_PTR<TextDrawInfo>& info, Re
 	info->shieldResIcon = prepareIconValue(info->object, render->getStringPropertyValue(render->props()->R_ICON));
 	info->textOrder = render->getIntPropertyValue(render->props()->R_TEXT_ORDER, 100);
 	info->textTopSide = render->getStringPropertyValue(render->props()->R_TEXT_TOP_SIDE);
+	info->textPlacement = render->getStringPropertyValue(render->props()->R_TEXT_PLACEMENT);
 }
 
 bool isLetterOrDigit(char c) {
@@ -244,6 +245,56 @@ void drawWrappedText(RenderingContext* rc, SkCanvas* cv, SHARED_PTR<TextDrawInfo
 			rc, drawTextOnCanvas(rc, cv, text->text.c_str(), std::strlen(text->text.c_str()), text->centerX, text->centerY,
 								 paintText, text->textShadowColor, text->textShadow, skFontText, fontEntry));
 	}
+}
+
+bool isSideText(const SHARED_PTR<TextDrawInfo>& info) {
+	return info->drawOnPath && (info->textPlacement == "left" || info->textPlacement == "right");
+}
+
+bool isPairOnSides(const SHARED_PTR<TextDrawInfo>& a, const SHARED_PTR<TextDrawInfo>& b) {
+	return isSideText(a) && isSideText(b) && a->object.id == b->object.id && a->textPlacement != b->textPlacement;
+}
+
+void shiftPathSideways(SkPath* path, float offset) {
+	std::vector<SkPoint> points;
+	for (int i = 0; i < path->countPoints(); i++) {
+		SkPoint point = path->getPoint(i);
+		if (points.empty() || points.back() != point) {
+			points.push_back(point);
+		}
+	}
+	size_t count = points.size();
+	if (count < 2) {
+		return;
+	}
+	std::vector<SkVector> directions(count - 1);
+	float length = 0;
+	for (size_t i = 0; i < count - 1; i++) {
+		directions[i] = points[i + 1] - points[i];
+		length += SkPoint::Normalize(&directions[i]);
+	}
+	std::vector<SkPoint> shifted(count);
+	for (size_t i = 0; i < count; i++) {
+		const SkVector& next = directions[min(i, count - 2)];
+		SkVector direction = directions[i > 0 ? i - 1 : 0] + next;
+		if (!direction.normalize()) {
+			direction = next;
+		}
+		shifted[i] = points[i] + SkVector::Make(-direction.fY, direction.fX) * offset;
+	}
+	float shiftedLength = 0;
+	for (size_t i = 0; i < count - 1; i++) {
+		shiftedLength += SkPoint::Distance(shifted[i], shifted[i + 1]);
+	}
+	float extension = (length - shiftedLength) / 2;
+	if (SkPoint::Distance(shifted[0], shifted[1]) + extension > 0) {
+		shifted[0] -= directions.front() * extension;
+	}
+	if (SkPoint::Distance(shifted[count - 2], shifted[count - 1]) + extension > 0) {
+		shifted[count - 1] += directions.back() * extension;
+	}
+	path->reset();
+	path->addPoly(shifted.data(), (int) count, false);
 }
 
 bool calculatePathToRotate(RenderingContext* rc, SHARED_PTR<TextDrawInfo>& p, DebugTextInfo db) {
@@ -422,6 +473,14 @@ bool calculatePathToRotate(RenderingContext* rc, SHARED_PTR<TextDrawInfo>& p, De
 		p->centerX = points[startInd].fX + scale * px + ox;
 		p->centerY = points[startInd].fY + scale * py + oy;
 		p->hOffset = 0;
+		float sideOffset = 0;
+		if (isSideText(p) && plen > 0) {
+			bool below = (p->textPlacement == "left") == inverse;
+			sideOffset = (below ? 1 : -1) * (p->textSize / 2 + rc->getDensityValue(1.5f));
+			float direction = inverse ? -1 : 1;
+			p->centerX += -py / plen * direction * sideOffset;
+			p->centerY += px / plen * direction * sideOffset;
+		}
 
 		if (inverse) {
 			SkPath* path = new SkPath;
@@ -436,6 +495,9 @@ bool calculatePathToRotate(RenderingContext* rc, SHARED_PTR<TextDrawInfo>& p, De
 				delete p->path;
 			}
 			p->path = path;
+		}
+		if (sideOffset != 0) {
+			shiftPathSideways(p->path, sideOffset);
 		}
 	}
 	delete[] points;
@@ -532,7 +594,7 @@ bool findTextIntersection(SkCanvas* cv, RenderingContext* rc, quad_tree<SHARED_P
 	boundIntersections.query_in_box(text->bounds, searchText);
 	for (uint32_t i = 0; i < searchText.size(); i++) {
 		SHARED_PTR<TextDrawInfo> t = searchText.at(i);
-		if (intersects(text, t) && !db.debugTextDoNotFindIntersections) {
+		if (!isPairOnSides(text, t) && intersects(text, t) && !db.debugTextDoNotFindIntersections) {
 			return true;
 		}
 	}
@@ -631,7 +693,7 @@ void combineSimilarText(RenderingContext* rc) {
 		if ((*it)->drawOnPath && (*it)->path != NULL) {
 			int len = (*it)->path->countPoints();
 			if (len > 1) {
-				std::string str = (*it)->text + ((char)(*it)->textOrder);
+				std::string str = (*it)->text + ((char)(*it)->textOrder) + (*it)->textPlacement;
 				namesMap[str].push_back(*it);
 			}
 		}
