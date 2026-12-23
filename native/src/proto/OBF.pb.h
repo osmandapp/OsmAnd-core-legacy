@@ -6120,6 +6120,22 @@ class RestrictionData : public ::google::protobuf::Message {
   inline ::google::protobuf::int32 via() const;
   inline void set_via(::google::protobuf::int32 value);
 
+  // repeated string tags = 5;
+  inline int tags_size() const;
+  inline void clear_tags();
+  static const int kTagsFieldNumber = 5;
+  inline const ::std::string& tags(int index) const;
+  inline ::std::string* mutable_tags(int index);
+  inline void set_tags(int index, const ::std::string& value);
+  inline void set_tags(int index, const char* value);
+  inline void set_tags(int index, const char* value, size_t size);
+  inline ::std::string* add_tags();
+  inline void add_tags(const ::std::string& value);
+  inline void add_tags(const char* value);
+  inline void add_tags(const char* value, size_t size);
+  inline const ::google::protobuf::RepeatedPtrField< ::std::string>& tags() const;
+  inline ::google::protobuf::RepeatedPtrField< ::std::string>* mutable_tags();
+
   // @@protoc_insertion_point(class_scope:OsmAnd.OBF.RestrictionData)
  private:
   inline void set_has_type();
@@ -6137,9 +6153,10 @@ class RestrictionData : public ::google::protobuf::Message {
   ::google::protobuf::int32 from_;
   ::google::protobuf::int32 to_;
   ::google::protobuf::int32 via_;
+  ::google::protobuf::RepeatedPtrField< ::std::string> tags_;
 
   mutable int _cached_size_;
-  ::google::protobuf::uint32 _has_bits_[(4 + 31) / 32];
+  ::google::protobuf::uint32 _has_bits_[(5 + 31) / 32];
 
   friend void  protobuf_AddDesc_OBF_2eproto();
   friend void protobuf_AssignDesc_OBF_2eproto();
@@ -15695,6 +15712,50 @@ inline ::google::protobuf::int32 RestrictionData::via() const {
 inline void RestrictionData::set_via(::google::protobuf::int32 value) {
   set_has_via();
   via_ = value;
+}
+
+// repeated string tags = 5;
+inline int RestrictionData::tags_size() const {
+  return tags_.size();
+}
+inline void RestrictionData::clear_tags() {
+  tags_.Clear();
+}
+inline const ::std::string& RestrictionData::tags(int index) const {
+  return tags_.Get(index);
+}
+inline ::std::string* RestrictionData::mutable_tags(int index) {
+  return tags_.Mutable(index);
+}
+inline void RestrictionData::set_tags(int index, const ::std::string& value) {
+  tags_.Mutable(index)->assign(value);
+}
+inline void RestrictionData::set_tags(int index, const char* value) {
+  tags_.Mutable(index)->assign(value);
+}
+inline void RestrictionData::set_tags(int index, const char* value, size_t size) {
+  tags_.Mutable(index)->assign(
+    reinterpret_cast<const char*>(value), size);
+}
+inline ::std::string* RestrictionData::add_tags() {
+  return tags_.Add();
+}
+inline void RestrictionData::add_tags(const ::std::string& value) {
+  tags_.Add()->assign(value);
+}
+inline void RestrictionData::add_tags(const char* value) {
+  tags_.Add()->assign(value);
+}
+inline void RestrictionData::add_tags(const char* value, size_t size) {
+  tags_.Add()->assign(reinterpret_cast<const char*>(value), size);
+}
+inline const ::google::protobuf::RepeatedPtrField< ::std::string>&
+RestrictionData::tags() const {
+  return tags_;
+}
+inline ::google::protobuf::RepeatedPtrField< ::std::string>*
+RestrictionData::mutable_tags() {
+  return &tags_;
 }
 
 // -------------------------------------------------------------------

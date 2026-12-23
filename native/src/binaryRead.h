@@ -52,12 +52,25 @@ struct MapTreeBounds {
 	MapTreeBounds() {
 	}
 };
+static const std::string RESTRICTION_CONDITION_TAG = "c";
+static const std::string RESTRICTION_EXCEPT_TAG = "e";
+
 struct RestrictionInfo {
 	uint64_t to;
 	uint64_t via;
 	uint32_t type;
+	std::vector<std::string> tags;
 
 	RestrictionInfo() : to(0), via(0), type(0) {
+	}
+
+	std::string getTag(const std::string& key) const {
+		for (size_t i = 0; i + 1 < tags.size(); i += 2) {
+			if (tags[i] == key) {
+				return tags[i + 1];
+			}
+		}
+		return "";
 	}
 };
 
@@ -475,6 +488,8 @@ struct RouteDataObject {
 	}
 
 	void processConditionalTags(const tm& time);
+
+	void processRestrictionTags(const std::string& exceptVehicles, const tm* time);
 
 	// A ferry keeps its schedule in opening_hours=* (https://wiki.openstreetmap.org/wiki/Tag:route=ferry),
 	// not in access:conditional. When the ferry is not running it is closed for every mode, so this check is
