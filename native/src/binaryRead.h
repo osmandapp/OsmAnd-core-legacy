@@ -56,6 +56,7 @@ struct RestrictionInfo {
 	uint64_t to;
 	uint64_t via;
 	uint32_t type;
+	std::string condition;
 
 	RestrictionInfo() : to(0), via(0), type(0) {
 	}
@@ -475,6 +476,8 @@ struct RouteDataObject {
 	}
 
 	void processConditionalTags(const tm& time);
+
+	void processConditionalRestrictions(const tm* time);
 
 	// A ferry keeps its schedule in opening_hours=* (https://wiki.openstreetmap.org/wiki/Tag:route=ferry),
 	// not in access:conditional. When the ferry is not running it is closed for every mode, so this check is

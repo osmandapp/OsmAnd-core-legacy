@@ -1028,11 +1028,12 @@ void protobuf_AssignDesc_OBF_2eproto() {
       ::google::protobuf::MessageFactory::generated_factory(),
       sizeof(IdTable));
   RestrictionData_descriptor_ = file->message_type(37);
-  static const int RestrictionData_offsets_[4] = {
+  static const int RestrictionData_offsets_[5] = {
     GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(RestrictionData, type_),
     GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(RestrictionData, from_),
     GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(RestrictionData, to_),
     GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(RestrictionData, via_),
+    GOOGLE_PROTOBUF_GENERATED_MESSAGE_FIELD_OFFSET(RestrictionData, condition_),
   };
   RestrictionData_reflection_ =
     new ::google::protobuf::internal::GeneratedMessageReflection(
@@ -1674,59 +1675,60 @@ void protobuf_AddDesc_OBF_2eproto() {
     "ningHours\030\n \001(\t\022\014\n\004site\030\013 \001(\t\022\r\n\005phone\030\014"
     " \001(\t\022\014\n\004note\030\r \001(\t\022\026\n\016textCategories\030\016 \003"
     "(\r\022\022\n\ntextValues\030\017 \003(\t\022\023\n\013precisionXY\030\020 "
-    "\001(\005\"\032\n\007IdTable\022\017\n\007routeId\030\001 \003(\022\"F\n\017Restr"
+    "\001(\005\"\032\n\007IdTable\022\017\n\007routeId\030\001 \003(\022\"Y\n\017Restr"
     "ictionData\022\014\n\004type\030\001 \002(\005\022\014\n\004from\030\002 \002(\005\022\n"
-    "\n\002to\030\003 \002(\005\022\013\n\003via\030\004 \001(\005\"x\n\tRouteData\022\016\n\006"
-    "points\030\001 \002(\014\022\022\n\npointTypes\030\004 \001(\014\022\022\n\npoin"
-    "tNames\030\005 \001(\014\022\r\n\005types\030\007 \002(\014\022\017\n\007routeId\030\014"
-    " \002(\005\022\023\n\013stringNames\030\016 \001(\014\"\304\005\n\022OsmAndRout"
-    "ingIndex\022\014\n\004name\030\001 \002(\t\022\?\n\005rules\030\002 \003(\01320."
-    "OsmAnd.OBF.OsmAndRoutingIndex.RouteEncod"
-    "ingRule\022>\n\trootBoxes\030\003 \003(\0132+.OsmAnd.OBF."
-    "OsmAndRoutingIndex.RouteDataBox\022A\n\014basem"
-    "apBoxes\030\004 \003(\0132+.OsmAnd.OBF.OsmAndRouting"
-    "Index.RouteDataBox\022=\n\006blocks\030\005 \003(\0132-.Osm"
-    "And.OBF.OsmAndRoutingIndex.RouteDataBloc"
-    "k\032;\n\021RouteEncodingRule\022\013\n\003tag\030\003 \002(\t\022\r\n\005v"
-    "alue\030\005 \002(\t\022\n\n\002id\030\007 \001(\r\032\231\001\n\014RouteDataBox\022"
-    "\014\n\004left\030\001 \002(\021\022\r\n\005right\030\002 \002(\021\022\013\n\003top\030\003 \002("
-    "\021\022\016\n\006bottom\030\004 \002(\021\022\023\n\013shiftToData\030\005 \001(\007\022:"
-    "\n\005boxes\030\007 \003(\0132+.OsmAnd.OBF.OsmAndRouting"
-    "Index.RouteDataBox\032\303\001\n\016RouteDataBlock\022$\n"
-    "\007idTable\030\005 \001(\0132\023.OsmAnd.OBF.IdTable\022*\n\013d"
-    "ataObjects\030\006 \003(\0132\025.OsmAnd.OBF.RouteData\022"
-    "1\n\014restrictions\030\007 \003(\0132\033.OsmAnd.OBF.Restr"
-    "ictionData\022,\n\013stringTable\030\010 \001(\0132\027.OsmAnd"
-    ".OBF.StringTable\"\231\010\n\024OsmAndHHRoutingInde"
-    "x\022\017\n\007edition\030\001 \002(\003\022\017\n\007profile\030\002 \002(\t\022\025\n\rp"
-    "rofileParams\030\003 \003(\t\022/\n\016tagValuesTable\030\004 \001"
-    "(\0132\027.OsmAnd.OBF.StringTable\022E\n\npointBoxe"
-    "s\030\005 \002(\01321.OsmAnd.OBF.OsmAndHHRoutingInde"
-    "x.HHRoutePointsBox\022L\n\rpointSegments\030\006 \003("
-    "\01325.OsmAnd.OBF.OsmAndHHRoutingIndex.HHRo"
-    "uteBlockSegments\032\324\001\n\020HHRoutePointsBox\022\014\n"
-    "\004left\030\002 \002(\021\022\r\n\005right\030\003 \002(\021\022\013\n\003top\030\004 \002(\021\022"
-    "\016\n\006bottom\030\005 \002(\021\022@\n\005boxes\030\006 \003(\01321.OsmAnd."
-    "OBF.OsmAndHHRoutingIndex.HHRoutePointsBo"
-    "x\022D\n\006points\030\007 \003(\01324.OsmAnd.OBF.OsmAndHHR"
-    "outingIndex.HHRouteNetworkPoint\032\366\001\n\023HHRo"
-    "uteNetworkPoint\022\n\n\002id\030\001 \002(\005\022\n\n\002dx\030\002 \002(\021\022"
-    "\n\n\002dy\030\003 \002(\021\022\020\n\010globalId\030\004 \002(\005\022\016\n\006roadId\030"
-    "\005 \002(\003\022\031\n\021roadStartEndIndex\030\006 \002(\005\022\021\n\tclus"
-    "terId\030\007 \001(\005\022\023\n\013dualPointId\030\010 \001(\005\022\025\n\rdual"
-    "ClusterId\030\t \001(\005\022\022\n\nprofileIds\030\n \003(\005\022\022\n\np"
-    "artialInd\030\013 \001(\005\022\027\n\013tagValueIds\030\014 \003(\005B\002\020\001"
-    "\032\360\001\n\024HHRouteBlockSegments\022\024\n\014idRangeStar"
-    "t\030\001 \002(\005\022\025\n\ridRangeLength\030\002 \002(\005\022\021\n\tprofil"
-    "eId\030\003 \001(\005\022J\n\013innerBlocks\030\006 \003(\01325.OsmAnd."
-    "OBF.OsmAndHHRoutingIndex.HHRouteBlockSeg"
-    "ments\022L\n\rpointSegments\030\004 \003(\01325.OsmAnd.OB"
-    "F.OsmAndHHRoutingIndex.HHRoutePointSegme"
-    "nts\032\?\n\024HHRoutePointSegments\022\022\n\nsegmentsI"
-    "n\030\002 \002(\014\022\023\n\013segmentsOut\030\003 \002(\014\"T\n\013OsmAndOw"
-    "ner\022\014\n\004name\030\001 \002(\t\022\020\n\010resource\030\002 \001(\t\022\023\n\013d"
-    "escription\030\003 \001(\t\022\020\n\010pluginid\030\004 \001(\tB\036\n\021ne"
-    "t.osmand.binaryB\tOsmandOdb", 8906);
+    "\n\002to\030\003 \002(\005\022\013\n\003via\030\004 \001(\005\022\021\n\tcondition\030\005 \001"
+    "(\t\"x\n\tRouteData\022\016\n\006points\030\001 \002(\014\022\022\n\npoint"
+    "Types\030\004 \001(\014\022\022\n\npointNames\030\005 \001(\014\022\r\n\005types"
+    "\030\007 \002(\014\022\017\n\007routeId\030\014 \002(\005\022\023\n\013stringNames\030\016"
+    " \001(\014\"\304\005\n\022OsmAndRoutingIndex\022\014\n\004name\030\001 \002("
+    "\t\022\?\n\005rules\030\002 \003(\01320.OsmAnd.OBF.OsmAndRout"
+    "ingIndex.RouteEncodingRule\022>\n\trootBoxes\030"
+    "\003 \003(\0132+.OsmAnd.OBF.OsmAndRoutingIndex.Ro"
+    "uteDataBox\022A\n\014basemapBoxes\030\004 \003(\0132+.OsmAn"
+    "d.OBF.OsmAndRoutingIndex.RouteDataBox\022=\n"
+    "\006blocks\030\005 \003(\0132-.OsmAnd.OBF.OsmAndRouting"
+    "Index.RouteDataBlock\032;\n\021RouteEncodingRul"
+    "e\022\013\n\003tag\030\003 \002(\t\022\r\n\005value\030\005 \002(\t\022\n\n\002id\030\007 \001("
+    "\r\032\231\001\n\014RouteDataBox\022\014\n\004left\030\001 \002(\021\022\r\n\005righ"
+    "t\030\002 \002(\021\022\013\n\003top\030\003 \002(\021\022\016\n\006bottom\030\004 \002(\021\022\023\n\013"
+    "shiftToData\030\005 \001(\007\022:\n\005boxes\030\007 \003(\0132+.OsmAn"
+    "d.OBF.OsmAndRoutingIndex.RouteDataBox\032\303\001"
+    "\n\016RouteDataBlock\022$\n\007idTable\030\005 \001(\0132\023.OsmA"
+    "nd.OBF.IdTable\022*\n\013dataObjects\030\006 \003(\0132\025.Os"
+    "mAnd.OBF.RouteData\0221\n\014restrictions\030\007 \003(\013"
+    "2\033.OsmAnd.OBF.RestrictionData\022,\n\013stringT"
+    "able\030\010 \001(\0132\027.OsmAnd.OBF.StringTable\"\231\010\n\024"
+    "OsmAndHHRoutingIndex\022\017\n\007edition\030\001 \002(\003\022\017\n"
+    "\007profile\030\002 \002(\t\022\025\n\rprofileParams\030\003 \003(\t\022/\n"
+    "\016tagValuesTable\030\004 \001(\0132\027.OsmAnd.OBF.Strin"
+    "gTable\022E\n\npointBoxes\030\005 \002(\01321.OsmAnd.OBF."
+    "OsmAndHHRoutingIndex.HHRoutePointsBox\022L\n"
+    "\rpointSegments\030\006 \003(\01325.OsmAnd.OBF.OsmAnd"
+    "HHRoutingIndex.HHRouteBlockSegments\032\324\001\n\020"
+    "HHRoutePointsBox\022\014\n\004left\030\002 \002(\021\022\r\n\005right\030"
+    "\003 \002(\021\022\013\n\003top\030\004 \002(\021\022\016\n\006bottom\030\005 \002(\021\022@\n\005bo"
+    "xes\030\006 \003(\01321.OsmAnd.OBF.OsmAndHHRoutingIn"
+    "dex.HHRoutePointsBox\022D\n\006points\030\007 \003(\01324.O"
+    "smAnd.OBF.OsmAndHHRoutingIndex.HHRouteNe"
+    "tworkPoint\032\366\001\n\023HHRouteNetworkPoint\022\n\n\002id"
+    "\030\001 \002(\005\022\n\n\002dx\030\002 \002(\021\022\n\n\002dy\030\003 \002(\021\022\020\n\010global"
+    "Id\030\004 \002(\005\022\016\n\006roadId\030\005 \002(\003\022\031\n\021roadStartEnd"
+    "Index\030\006 \002(\005\022\021\n\tclusterId\030\007 \001(\005\022\023\n\013dualPo"
+    "intId\030\010 \001(\005\022\025\n\rdualClusterId\030\t \001(\005\022\022\n\npr"
+    "ofileIds\030\n \003(\005\022\022\n\npartialInd\030\013 \001(\005\022\027\n\013ta"
+    "gValueIds\030\014 \003(\005B\002\020\001\032\360\001\n\024HHRouteBlockSegm"
+    "ents\022\024\n\014idRangeStart\030\001 \002(\005\022\025\n\ridRangeLen"
+    "gth\030\002 \002(\005\022\021\n\tprofileId\030\003 \001(\005\022J\n\013innerBlo"
+    "cks\030\006 \003(\01325.OsmAnd.OBF.OsmAndHHRoutingIn"
+    "dex.HHRouteBlockSegments\022L\n\rpointSegment"
+    "s\030\004 \003(\01325.OsmAnd.OBF.OsmAndHHRoutingInde"
+    "x.HHRoutePointSegments\032\?\n\024HHRoutePointSe"
+    "gments\022\022\n\nsegmentsIn\030\002 \002(\014\022\023\n\013segmentsOu"
+    "t\030\003 \002(\014\"T\n\013OsmAndOwner\022\014\n\004name\030\001 \002(\t\022\020\n\010"
+    "resource\030\002 \001(\t\022\023\n\013description\030\003 \001(\t\022\020\n\010p"
+    "luginid\030\004 \001(\tB\036\n\021net.osmand.binaryB\tOsma"
+    "ndOdb", 8925);
   ::google::protobuf::MessageFactory::InternalRegisterGeneratedFile(
     "OBF.proto", &protobuf_RegisterTypes);
   OsmAndStructure::default_instance_ = new OsmAndStructure();
@@ -19306,6 +19308,7 @@ const int RestrictionData::kTypeFieldNumber;
 const int RestrictionData::kFromFieldNumber;
 const int RestrictionData::kToFieldNumber;
 const int RestrictionData::kViaFieldNumber;
+const int RestrictionData::kConditionFieldNumber;
 #endif  // !_MSC_VER
 
 RestrictionData::RestrictionData()
@@ -19328,6 +19331,7 @@ void RestrictionData::SharedCtor() {
   from_ = 0;
   to_ = 0;
   via_ = 0;
+  condition_ = const_cast< ::std::string*>(&::google::protobuf::internal::kEmptyString);
   ::memset(_has_bits_, 0, sizeof(_has_bits_));
 }
 
@@ -19336,6 +19340,9 @@ RestrictionData::~RestrictionData() {
 }
 
 void RestrictionData::SharedDtor() {
+  if (condition_ != &::google::protobuf::internal::kEmptyString) {
+    delete condition_;
+  }
   if (this != default_instance_) {
   }
 }
@@ -19367,6 +19374,11 @@ void RestrictionData::Clear() {
     from_ = 0;
     to_ = 0;
     via_ = 0;
+    if (has_condition()) {
+      if (condition_ != &::google::protobuf::internal::kEmptyString) {
+        condition_->clear();
+      }
+    }
   }
   ::memset(_has_bits_, 0, sizeof(_has_bits_));
   mutable_unknown_fields()->Clear();
@@ -19437,6 +19449,23 @@ bool RestrictionData::MergePartialFromCodedStream(
         } else {
           goto handle_uninterpreted;
         }
+        if (input->ExpectTag(42)) goto parse_condition;
+        break;
+      }
+
+      // optional string condition = 5;
+      case 5: {
+        if (::google::protobuf::internal::WireFormatLite::GetTagWireType(tag) ==
+            ::google::protobuf::internal::WireFormatLite::WIRETYPE_LENGTH_DELIMITED) {
+         parse_condition:
+          DO_(::google::protobuf::internal::WireFormatLite::ReadString(
+                input, this->mutable_condition()));
+          ::google::protobuf::internal::WireFormat::VerifyUTF8String(
+            this->condition().data(), this->condition().length(),
+            ::google::protobuf::internal::WireFormat::PARSE);
+        } else {
+          goto handle_uninterpreted;
+        }
         if (input->ExpectAtEnd()) return true;
         break;
       }
@@ -19479,6 +19508,15 @@ void RestrictionData::SerializeWithCachedSizes(
     ::google::protobuf::internal::WireFormatLite::WriteInt32(4, this->via(), output);
   }
 
+  // optional string condition = 5;
+  if (has_condition()) {
+    ::google::protobuf::internal::WireFormat::VerifyUTF8String(
+      this->condition().data(), this->condition().length(),
+      ::google::protobuf::internal::WireFormat::SERIALIZE);
+    ::google::protobuf::internal::WireFormatLite::WriteString(
+      5, this->condition(), output);
+  }
+
   if (!unknown_fields().empty()) {
     ::google::protobuf::internal::WireFormat::SerializeUnknownFields(
         unknown_fields(), output);
@@ -19505,6 +19543,16 @@ void RestrictionData::SerializeWithCachedSizes(
   // optional int32 via = 4;
   if (has_via()) {
     target = ::google::protobuf::internal::WireFormatLite::WriteInt32ToArray(4, this->via(), target);
+  }
+
+  // optional string condition = 5;
+  if (has_condition()) {
+    ::google::protobuf::internal::WireFormat::VerifyUTF8String(
+      this->condition().data(), this->condition().length(),
+      ::google::protobuf::internal::WireFormat::SERIALIZE);
+    target =
+      ::google::protobuf::internal::WireFormatLite::WriteStringToArray(
+        5, this->condition(), target);
   }
 
   if (!unknown_fields().empty()) {
@@ -19546,6 +19594,13 @@ int RestrictionData::ByteSize() const {
           this->via());
     }
 
+    // optional string condition = 5;
+    if (has_condition()) {
+      total_size += 1 +
+        ::google::protobuf::internal::WireFormatLite::StringSize(
+          this->condition());
+    }
+
   }
   if (!unknown_fields().empty()) {
     total_size +=
@@ -19585,6 +19640,9 @@ void RestrictionData::MergeFrom(const RestrictionData& from) {
     if (from.has_via()) {
       set_via(from.via());
     }
+    if (from.has_condition()) {
+      set_condition(from.condition());
+    }
   }
   mutable_unknown_fields()->MergeFrom(from.unknown_fields());
 }
@@ -19613,6 +19671,7 @@ void RestrictionData::Swap(RestrictionData* other) {
     std::swap(from_, other->from_);
     std::swap(to_, other->to_);
     std::swap(via_, other->via_);
+    std::swap(condition_, other->condition_);
     std::swap(_has_bits_[0], other->_has_bits_[0]);
     _unknown_fields_.Swap(&other->_unknown_fields_);
     std::swap(_cached_size_, other->_cached_size_);

@@ -6120,6 +6120,18 @@ class RestrictionData : public ::google::protobuf::Message {
   inline ::google::protobuf::int32 via() const;
   inline void set_via(::google::protobuf::int32 value);
 
+  // optional string condition = 5;
+  inline bool has_condition() const;
+  inline void clear_condition();
+  static const int kConditionFieldNumber = 5;
+  inline const ::std::string& condition() const;
+  inline void set_condition(const ::std::string& value);
+  inline void set_condition(const char* value);
+  inline void set_condition(const char* value, size_t size);
+  inline ::std::string* mutable_condition();
+  inline ::std::string* release_condition();
+  inline void set_allocated_condition(::std::string* condition);
+
   // @@protoc_insertion_point(class_scope:OsmAnd.OBF.RestrictionData)
  private:
   inline void set_has_type();
@@ -6130,6 +6142,8 @@ class RestrictionData : public ::google::protobuf::Message {
   inline void clear_has_to();
   inline void set_has_via();
   inline void clear_has_via();
+  inline void set_has_condition();
+  inline void clear_has_condition();
 
   ::google::protobuf::UnknownFieldSet _unknown_fields_;
 
@@ -6137,9 +6151,10 @@ class RestrictionData : public ::google::protobuf::Message {
   ::google::protobuf::int32 from_;
   ::google::protobuf::int32 to_;
   ::google::protobuf::int32 via_;
+  ::std::string* condition_;
 
   mutable int _cached_size_;
-  ::google::protobuf::uint32 _has_bits_[(4 + 31) / 32];
+  ::google::protobuf::uint32 _has_bits_[(5 + 31) / 32];
 
   friend void  protobuf_AddDesc_OBF_2eproto();
   friend void protobuf_AssignDesc_OBF_2eproto();
@@ -15695,6 +15710,76 @@ inline ::google::protobuf::int32 RestrictionData::via() const {
 inline void RestrictionData::set_via(::google::protobuf::int32 value) {
   set_has_via();
   via_ = value;
+}
+
+// optional string condition = 5;
+inline bool RestrictionData::has_condition() const {
+  return (_has_bits_[0] & 0x00000010u) != 0;
+}
+inline void RestrictionData::set_has_condition() {
+  _has_bits_[0] |= 0x00000010u;
+}
+inline void RestrictionData::clear_has_condition() {
+  _has_bits_[0] &= ~0x00000010u;
+}
+inline void RestrictionData::clear_condition() {
+  if (condition_ != &::google::protobuf::internal::kEmptyString) {
+    condition_->clear();
+  }
+  clear_has_condition();
+}
+inline const ::std::string& RestrictionData::condition() const {
+  return *condition_;
+}
+inline void RestrictionData::set_condition(const ::std::string& value) {
+  set_has_condition();
+  if (condition_ == &::google::protobuf::internal::kEmptyString) {
+    condition_ = new ::std::string;
+  }
+  condition_->assign(value);
+}
+inline void RestrictionData::set_condition(const char* value) {
+  set_has_condition();
+  if (condition_ == &::google::protobuf::internal::kEmptyString) {
+    condition_ = new ::std::string;
+  }
+  condition_->assign(value);
+}
+inline void RestrictionData::set_condition(const char* value, size_t size) {
+  set_has_condition();
+  if (condition_ == &::google::protobuf::internal::kEmptyString) {
+    condition_ = new ::std::string;
+  }
+  condition_->assign(reinterpret_cast<const char*>(value), size);
+}
+inline ::std::string* RestrictionData::mutable_condition() {
+  set_has_condition();
+  if (condition_ == &::google::protobuf::internal::kEmptyString) {
+    condition_ = new ::std::string;
+  }
+  return condition_;
+}
+inline ::std::string* RestrictionData::release_condition() {
+  clear_has_condition();
+  if (condition_ == &::google::protobuf::internal::kEmptyString) {
+    return NULL;
+  } else {
+    ::std::string* temp = condition_;
+    condition_ = const_cast< ::std::string*>(&::google::protobuf::internal::kEmptyString);
+    return temp;
+  }
+}
+inline void RestrictionData::set_allocated_condition(::std::string* condition) {
+  if (condition_ != &::google::protobuf::internal::kEmptyString) {
+    delete condition_;
+  }
+  if (condition) {
+    set_has_condition();
+    condition_ = condition;
+  } else {
+    clear_has_condition();
+    condition_ = const_cast< ::std::string*>(&::google::protobuf::internal::kEmptyString);
+  }
 }
 
 // -------------------------------------------------------------------

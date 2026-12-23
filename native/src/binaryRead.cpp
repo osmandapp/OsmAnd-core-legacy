@@ -208,6 +208,21 @@ void RouteDataObject::processConditionalTags(const tm& time) {
 	}
 }
 
+void RouteDataObject::processConditionalRestrictions(const tm* time) {
+	auto it = restrictions.begin();
+	while (it != restrictions.end()) {
+		if (!it->condition.empty()) {
+			const auto hours = time != nullptr ? OpeningHoursParser::parseOpenedHours(it->condition) : nullptr;
+			if (hours == nullptr || !hours->isOpenedForTime(*time)) {
+				it = restrictions.erase(it);
+				continue;
+			}
+			it->condition.clear();
+		}
+		++it;
+	}
+}
+
 bool RouteDataObject::isClosedByOpeningHours(const tm& time) const {
 	const string* openingHours = nullptr;
 	for (auto it = names.begin(); it != names.end(); ++it) {
@@ -3735,6 +3750,10 @@ bool readRouteTreeData(CodedInputStream* input, RouteSubregion* s, std::vector<R
 						case OsmAnd::OBF::RestrictionData::kTypeFieldNumber: {
 							DO_((WireFormatLite::ReadPrimitive<int, WireFormatLite::TYPE_INT32>(input, &tm)));
 							info.type = tm;
+							break;
+						}
+						case OsmAnd::OBF::RestrictionData::kConditionFieldNumber: {
+							DO_((WireFormatLite::ReadString(input, &info.condition)));
 							break;
 						}
 						default: {

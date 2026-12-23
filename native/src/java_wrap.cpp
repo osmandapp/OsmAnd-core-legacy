@@ -1464,6 +1464,7 @@ jobject convertRouteDataObjectToJava(JNIEnv* ienv, RouteDataObject* route, jobje
 	ienv->SetObjectField(robj, jfield_RouteDataObject_pointsY, pointsY);
 	ienv->DeleteLocalRef(pointsY);
 
+	route->processConditionalRestrictions(nullptr);
 	jlongArray restrictions = ienv->NewLongArray(route->restrictions.size());
 	ienv->SetObjectField(robj, jfield_RouteDataObject_restrictions, restrictions);
 	ienv->DeleteLocalRef(restrictions);

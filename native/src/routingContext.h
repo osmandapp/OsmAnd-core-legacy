@@ -350,6 +350,7 @@ struct RoutingContext {
 						if (*i != NULL) {
 							SHARED_PTR<RouteDataObject> o;
 							o.reset(*i);
+							o->processConditionalRestrictions(conditionalTime != 0 ? &conditionalTimeStr : nullptr);
 							bool closed = false;
 							if (conditionalTime != 0) {
 								o->processConditionalTags(conditionalTimeStr);
