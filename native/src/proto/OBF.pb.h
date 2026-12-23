@@ -6120,17 +6120,21 @@ class RestrictionData : public ::google::protobuf::Message {
   inline ::google::protobuf::int32 via() const;
   inline void set_via(::google::protobuf::int32 value);
 
-  // optional string condition = 5;
-  inline bool has_condition() const;
-  inline void clear_condition();
-  static const int kConditionFieldNumber = 5;
-  inline const ::std::string& condition() const;
-  inline void set_condition(const ::std::string& value);
-  inline void set_condition(const char* value);
-  inline void set_condition(const char* value, size_t size);
-  inline ::std::string* mutable_condition();
-  inline ::std::string* release_condition();
-  inline void set_allocated_condition(::std::string* condition);
+  // repeated string tags = 5;
+  inline int tags_size() const;
+  inline void clear_tags();
+  static const int kTagsFieldNumber = 5;
+  inline const ::std::string& tags(int index) const;
+  inline ::std::string* mutable_tags(int index);
+  inline void set_tags(int index, const ::std::string& value);
+  inline void set_tags(int index, const char* value);
+  inline void set_tags(int index, const char* value, size_t size);
+  inline ::std::string* add_tags();
+  inline void add_tags(const ::std::string& value);
+  inline void add_tags(const char* value);
+  inline void add_tags(const char* value, size_t size);
+  inline const ::google::protobuf::RepeatedPtrField< ::std::string>& tags() const;
+  inline ::google::protobuf::RepeatedPtrField< ::std::string>* mutable_tags();
 
   // @@protoc_insertion_point(class_scope:OsmAnd.OBF.RestrictionData)
  private:
@@ -6142,8 +6146,6 @@ class RestrictionData : public ::google::protobuf::Message {
   inline void clear_has_to();
   inline void set_has_via();
   inline void clear_has_via();
-  inline void set_has_condition();
-  inline void clear_has_condition();
 
   ::google::protobuf::UnknownFieldSet _unknown_fields_;
 
@@ -6151,7 +6153,7 @@ class RestrictionData : public ::google::protobuf::Message {
   ::google::protobuf::int32 from_;
   ::google::protobuf::int32 to_;
   ::google::protobuf::int32 via_;
-  ::std::string* condition_;
+  ::google::protobuf::RepeatedPtrField< ::std::string> tags_;
 
   mutable int _cached_size_;
   ::google::protobuf::uint32 _has_bits_[(5 + 31) / 32];
@@ -15712,74 +15714,48 @@ inline void RestrictionData::set_via(::google::protobuf::int32 value) {
   via_ = value;
 }
 
-// optional string condition = 5;
-inline bool RestrictionData::has_condition() const {
-  return (_has_bits_[0] & 0x00000010u) != 0;
+// repeated string tags = 5;
+inline int RestrictionData::tags_size() const {
+  return tags_.size();
 }
-inline void RestrictionData::set_has_condition() {
-  _has_bits_[0] |= 0x00000010u;
+inline void RestrictionData::clear_tags() {
+  tags_.Clear();
 }
-inline void RestrictionData::clear_has_condition() {
-  _has_bits_[0] &= ~0x00000010u;
+inline const ::std::string& RestrictionData::tags(int index) const {
+  return tags_.Get(index);
 }
-inline void RestrictionData::clear_condition() {
-  if (condition_ != &::google::protobuf::internal::kEmptyString) {
-    condition_->clear();
-  }
-  clear_has_condition();
+inline ::std::string* RestrictionData::mutable_tags(int index) {
+  return tags_.Mutable(index);
 }
-inline const ::std::string& RestrictionData::condition() const {
-  return *condition_;
+inline void RestrictionData::set_tags(int index, const ::std::string& value) {
+  tags_.Mutable(index)->assign(value);
 }
-inline void RestrictionData::set_condition(const ::std::string& value) {
-  set_has_condition();
-  if (condition_ == &::google::protobuf::internal::kEmptyString) {
-    condition_ = new ::std::string;
-  }
-  condition_->assign(value);
+inline void RestrictionData::set_tags(int index, const char* value) {
+  tags_.Mutable(index)->assign(value);
 }
-inline void RestrictionData::set_condition(const char* value) {
-  set_has_condition();
-  if (condition_ == &::google::protobuf::internal::kEmptyString) {
-    condition_ = new ::std::string;
-  }
-  condition_->assign(value);
+inline void RestrictionData::set_tags(int index, const char* value, size_t size) {
+  tags_.Mutable(index)->assign(
+    reinterpret_cast<const char*>(value), size);
 }
-inline void RestrictionData::set_condition(const char* value, size_t size) {
-  set_has_condition();
-  if (condition_ == &::google::protobuf::internal::kEmptyString) {
-    condition_ = new ::std::string;
-  }
-  condition_->assign(reinterpret_cast<const char*>(value), size);
+inline ::std::string* RestrictionData::add_tags() {
+  return tags_.Add();
 }
-inline ::std::string* RestrictionData::mutable_condition() {
-  set_has_condition();
-  if (condition_ == &::google::protobuf::internal::kEmptyString) {
-    condition_ = new ::std::string;
-  }
-  return condition_;
+inline void RestrictionData::add_tags(const ::std::string& value) {
+  tags_.Add()->assign(value);
 }
-inline ::std::string* RestrictionData::release_condition() {
-  clear_has_condition();
-  if (condition_ == &::google::protobuf::internal::kEmptyString) {
-    return NULL;
-  } else {
-    ::std::string* temp = condition_;
-    condition_ = const_cast< ::std::string*>(&::google::protobuf::internal::kEmptyString);
-    return temp;
-  }
+inline void RestrictionData::add_tags(const char* value) {
+  tags_.Add()->assign(value);
 }
-inline void RestrictionData::set_allocated_condition(::std::string* condition) {
-  if (condition_ != &::google::protobuf::internal::kEmptyString) {
-    delete condition_;
-  }
-  if (condition) {
-    set_has_condition();
-    condition_ = condition;
-  } else {
-    clear_has_condition();
-    condition_ = const_cast< ::std::string*>(&::google::protobuf::internal::kEmptyString);
-  }
+inline void RestrictionData::add_tags(const char* value, size_t size) {
+  tags_.Add()->assign(reinterpret_cast<const char*>(value), size);
+}
+inline const ::google::protobuf::RepeatedPtrField< ::std::string>&
+RestrictionData::tags() const {
+  return tags_;
+}
+inline ::google::protobuf::RepeatedPtrField< ::std::string>*
+RestrictionData::mutable_tags() {
+  return &tags_;
 }
 
 // -------------------------------------------------------------------

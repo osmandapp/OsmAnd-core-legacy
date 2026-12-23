@@ -428,6 +428,7 @@ class GeneralRouter {
 	double defaultSpeed;
 	double maxSpeed;
 	double maxVehicleSpeed;
+	string exceptVehicles;
 	UNORDERED(set)<int64_t> impassableRoadIds;
 	bool shortestRoute;
 	bool allowPrivate;

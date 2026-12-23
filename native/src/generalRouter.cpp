@@ -90,6 +90,14 @@ GeneralRouter::GeneralRouter(const GeneralRouter& parent, const MAP_STR_STR& par
 	this->minSpeed = parseFloat(params, GeneralRouterConstants::MIN_SPEED, this->minSpeed);
 	this->maxSpeed = parseFloat(params, GeneralRouterConstants::MAX_SPEED, this->maxSpeed);
 	this->maxVehicleSpeed = this->maxSpeed;
+	this->exceptVehicles = parseString(attributes, "exceptVehicles", "");
+	const string profilePrefix = "profile_";
+	for (const auto& param : params) {
+		if (param.first.compare(0, profilePrefix.size(), profilePrefix) == 0) {
+			const string key = "exceptVehicles_" + param.first.substr(profilePrefix.size());
+			this->exceptVehicles = parseString(attributes, key, this->exceptVehicles);
+		}
+	}
 	if (shortestRoute) {
 		if (this->profile == GeneralRouterProfile::BICYCLE) {
 			this->maxSpeed = min(GeneralRouterConstants::BICYCLE_SHORTEST_DEFAULT_SPEED, this->maxSpeed);

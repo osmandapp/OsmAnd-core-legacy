@@ -208,16 +208,34 @@ void RouteDataObject::processConditionalTags(const tm& time) {
 	}
 }
 
-void RouteDataObject::processConditionalRestrictions(const tm* time) {
+static bool isExcepted(const string& except, const string& exceptVehicles) {
+	if (except.empty() || exceptVehicles.empty()) {
+		return false;
+	}
+	const string vehicles = ";" + exceptVehicles + ";";
+	for (const string& vehicle : split_string(except, ";")) {
+		if (vehicles.find(";" + vehicle + ";") != string::npos) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void RouteDataObject::processRestrictionTags(const string& exceptVehicles, const tm* time) {
 	auto it = restrictions.begin();
 	while (it != restrictions.end()) {
-		if (!it->condition.empty()) {
-			const auto hours = time != nullptr ? OpeningHoursParser::parseOpenedHours(it->condition) : nullptr;
-			if (hours == nullptr || !hours->isOpenedForTime(*time)) {
+		if (!it->tags.empty()) {
+			bool active = !isExcepted(it->getTag(RESTRICTION_EXCEPT_TAG), exceptVehicles);
+			const string condition = it->getTag(RESTRICTION_CONDITION_TAG);
+			if (active && !condition.empty()) {
+				const auto hours = time != nullptr ? OpeningHoursParser::parseOpenedHours(condition) : nullptr;
+				active = hours != nullptr && hours->isOpenedForTime(*time);
+			}
+			if (!active) {
 				it = restrictions.erase(it);
 				continue;
 			}
-			it->condition.clear();
+			it->tags.clear();
 		}
 		++it;
 	}
@@ -3752,8 +3770,10 @@ bool readRouteTreeData(CodedInputStream* input, RouteSubregion* s, std::vector<R
 							info.type = tm;
 							break;
 						}
-						case OsmAnd::OBF::RestrictionData::kConditionFieldNumber: {
-							DO_((WireFormatLite::ReadString(input, &info.condition)));
+						case OsmAnd::OBF::RestrictionData::kTagsFieldNumber: {
+							string s;
+							DO_((WireFormatLite::ReadString(input, &s)));
+							info.tags.push_back(s);
 							break;
 						}
 						default: {

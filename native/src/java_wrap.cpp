@@ -657,6 +657,7 @@ jfieldID jfield_GeneralRouter_minSpeed = NULL;
 jfieldID jfield_GeneralRouter_defaultSpeed = NULL;
 jfieldID jfield_GeneralRouter_maxSpeed = NULL;
 jfieldID jfield_GeneralRouter_maxVehicleSpeed = NULL;
+jfieldID jfield_GeneralRouter_exceptVehicles = NULL;
 jfieldID jfield_GeneralRouter_heightObstacles = NULL;
 jfieldID jfield_GeneralRouter_shortestRoute = NULL;
 jfieldID jfield_GeneralRouter_objectAttributes = NULL;
@@ -1145,6 +1146,7 @@ void loadJniRenderingContext(JNIEnv* env) {
 	jfield_GeneralRouter_defaultSpeed = getFid(env, jclass_GeneralRouter, "defaultSpeed", "F");
 	jfield_GeneralRouter_maxSpeed = getFid(env, jclass_GeneralRouter, "maxSpeed", "F");
 	jfield_GeneralRouter_maxVehicleSpeed = getFid(env, jclass_GeneralRouter, "maxVehicleSpeed", "F");
+	jfield_GeneralRouter_exceptVehicles = getFid(env, jclass_GeneralRouter, "exceptVehicles", "Ljava/lang/String;");
 	jfield_GeneralRouter_heightObstacles = getFid(env, jclass_GeneralRouter, "heightObstacles", "Z");
 	jfield_GeneralRouter_shortestRoute = getFid(env, jclass_GeneralRouter, "shortestRoute", "Z");
 	jfield_GeneralRouter_objectAttributes = getFid(env, jclass_GeneralRouter, "objectAttributes",
@@ -1464,7 +1466,7 @@ jobject convertRouteDataObjectToJava(JNIEnv* ienv, RouteDataObject* route, jobje
 	ienv->SetObjectField(robj, jfield_RouteDataObject_pointsY, pointsY);
 	ienv->DeleteLocalRef(pointsY);
 
-	route->processConditionalRestrictions(nullptr);
+	route->processRestrictionTags("", nullptr);
 	jlongArray restrictions = ienv->NewLongArray(route->restrictions.size());
 	ienv->SetObjectField(robj, jfield_RouteDataObject_restrictions, restrictions);
 	ienv->DeleteLocalRef(restrictions);
@@ -1923,6 +1925,10 @@ void parseRouteConfiguration(JNIEnv* ienv, SHARED_PTR<RoutingConfiguration> rCon
 	rConfig->router->defaultSpeed = ienv->GetFloatField(router, jfield_GeneralRouter_defaultSpeed);
 	rConfig->router->maxSpeed = ienv->GetFloatField(router, jfield_GeneralRouter_maxSpeed);
 	rConfig->router->maxVehicleSpeed = ienv->GetFloatField(router, jfield_GeneralRouter_maxVehicleSpeed);
+	jstring exceptVehicles = (jstring)ienv->GetObjectField(router, jfield_GeneralRouter_exceptVehicles);
+	if (exceptVehicles != nullptr) {
+		rConfig->router->exceptVehicles = getString(ienv, exceptVehicles);
+	}
 	rConfig->router->heightObstacles = ienv->GetBooleanField(router, jfield_GeneralRouter_heightObstacles);
 	rConfig->router->shortestRoute = ienv->GetBooleanField(router, jfield_GeneralRouter_shortestRoute);
 	rConfig->router->setProfile(parseGeneralRouterProfile(rConfig->routerName, GeneralRouterProfile::CAR));
