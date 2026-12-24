@@ -140,10 +140,6 @@ void TransportRoutePlanner::prepareResults(unique_ptr<TransportRoutingContext>& 
 	}
 }
 
-static bool isAvoidedOperator(unique_ptr<TransportRoutingContext>& ctx, SHARED_PTR<TransportRoute>& route) {
-	return ctx->cfg->hasAvoidOperators() && ctx->cfg->isAvoidedOperator(route->routeOperator);
-}
-
 static bool isClosedByOpeningHours(unique_ptr<TransportRoutingContext>& ctx, SHARED_PTR<TransportRoute>& route,
 								   double secondsFromStart) {
 	if (ctx->cfg->departureTime <= 0) {
@@ -184,7 +180,7 @@ void TransportRoutePlanner::buildTransportRoute(unique_ptr<TransportRoutingConte
 	for (SHARED_PTR<TransportRouteSegment>& r : startStops) {
 		r->walkDist = getDistance(r->getLocationLat(), r->getLocationLon(), ctx->startLat, ctx->startLon);
 		r->distFromStart = r->walkDist / ctx->cfg->walkSpeed;
-		if (isAvoidedOperator(ctx, r->road) || isClosedByOpeningHours(ctx, r->road, r->distFromStart)) {
+		if (isClosedByOpeningHours(ctx, r->road, r->distFromStart)) {
 			continue;
 		}
 		if (TRACE_ONBOARD_ID != 0)
@@ -307,7 +303,7 @@ void TransportRoutePlanner::buildTransportRoute(unique_ptr<TransportRoutingConte
 					double walkTime = nextSegment->walkDist / ctx->cfg->walkSpeed +
 						ctx->cfg->getChangeTime(segment->road->getType(), sgm->road->getType());
 					nextSegment->distFromStart = segment->distFromStart + travelTime + walkTime;
-					if (isAvoidedOperator(ctx, sgm->road) || isClosedByOpeningHours(ctx, sgm->road, nextSegment->distFromStart)) {
+					if (isClosedByOpeningHours(ctx, sgm->road, nextSegment->distFromStart)) {
 						continue;
 					}
 					nextSegment->nonce = nonce++;

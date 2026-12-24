@@ -101,6 +101,9 @@ void TransportRoutingContext::loadTransportSegments(vector<SHARED_PTR<TransportS
 			continue;
 		}
 		for (SHARED_PTR<TransportRoute> &route : s->routes) {
+			if (cfg->hasAvoidOperators() && cfg->isAvoidedOperator(route->routeOperator)) {
+				continue;
+			}
 			int stopIndex = -1;
 			double dist = SAME_STOP;
 			for (int k = 0; k < route->forwardStops.size(); k++) {
