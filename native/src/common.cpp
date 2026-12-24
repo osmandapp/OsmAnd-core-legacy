@@ -2,6 +2,7 @@
 #include "Logging.h"
 #include "commonOsmAndCore.h"
 #include "json.hpp"
+#include "utf8/unchecked.h"
 
 #if defined(_WIN32)
 //#	include <windows.h>
@@ -16,6 +17,8 @@
 #endif
 
 #include <limits.h>
+#include <locale.h>
+#include <wctype.h>
 
 void deleteObjects(std::vector<FoundMapDataObject>& v) {
 	for (size_t i = 0; i < v.size(); i++) {
@@ -441,6 +444,25 @@ std::string to_lowercase(const std::string& in) {
 		out[i] = std::tolower(in[i]);
 	}
 	return out;
+}
+
+// to_lowercase() works byte by byte and changes only Latin a-z. It is kept as is, because routing.xml, profiles and
+// map reading use it. This one is for names from OSM in any alphabet, like String.toLowerCase() in Java.
+std::string to_lowercase_utf8(const std::string& in) {
+#if defined(_WIN32)
+	return to_lowercase(in); // no newlocale
+#else
+	static const locale_t utf8Locale = newlocale(LC_CTYPE_MASK, "en_US.UTF-8", (locale_t)0);
+	if (!utf8Locale) {
+		return to_lowercase(in);
+	}
+	std::string out;
+	for (auto it = in.begin(); it != in.end();) {
+		const uint32_t code = utf8::unchecked::next(it);
+		utf8::unchecked::append((uint32_t)towlower_l(code, utf8Locale), std::back_inserter(out));
+	}
+	return out;
+#endif
 }
 
 std::vector<std::string> split_string(const std::string& str, const std::string& delimiters) {

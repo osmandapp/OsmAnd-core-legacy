@@ -50,7 +50,7 @@ TransportRoutingConfiguration::TransportRoutingConfiguration(SHARED_PTR<GeneralR
 }
 
 static std::string normalizeOperator(const std::string &operatorName) {
-	return to_lowercase(trim(operatorName));
+	return to_lowercase_utf8(trim(operatorName));
 }
 
 void TransportRoutingConfiguration::addAvoidOperator(const std::string &operatorName) {
