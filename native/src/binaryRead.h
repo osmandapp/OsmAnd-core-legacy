@@ -484,7 +484,9 @@ struct RouteDataObject {
 
    #ifdef _IOS_BUILD
 	inline string transliterate(const string& s) {
-		QString transliterateName = OsmAnd::ICU::transliterateToLatin(QString::fromStdString(s));
+		// by the rules of the country of the map, e.g. Bulgarian "Поща" is "Poshta", not "Poshcha" (#22143)
+		QString transliterateName = OsmAnd::ICU::transliterateToLatinForRegion(QString::fromStdString(s),
+			region ? QString::fromStdString(region->name) : QString());
 		return transliterateName.toStdString();
 	}
    #endif

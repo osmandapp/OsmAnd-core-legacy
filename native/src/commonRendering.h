@@ -265,7 +265,7 @@ struct RenderingContext {
 
 	virtual bool interrupted();
 	virtual SkBitmap* getCachedBitmap(const std::string& bitmapResource);
-	virtual std::string getTranslatedString(const std::string& src);
+	virtual std::string getTranslatedString(const std::string& src, const std::string* region);
 	virtual std::string getReshapedString(const std::string& src);
 
 	void setDefaultIconsDir(string path) {

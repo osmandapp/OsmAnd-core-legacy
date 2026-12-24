@@ -147,7 +147,7 @@ void purgeCachedBitmaps() {
 	}
 }
 
-std::string RenderingContext::getTranslatedString(const std::string& src) {
+std::string RenderingContext::getTranslatedString(const std::string& src, const std::string* region) {
 	return src;
 }
 

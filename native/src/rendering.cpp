@@ -450,7 +450,7 @@ void renderText(MapDataObjectPrimitive* objPrimitive, RenderableObject* rObj, Re
 		}
 		if (objectName != nullptr) {
 			const std::string transliteratedName =
-				transliterateName ? rc->getTranslatedString(*objectName) : std::string();
+				transliterateName ? rc->getTranslatedString(*objectName, obj->region) : std::string();
 			const std::string& name = transliterateName ? transliteratedName : *objectName;
 			// name = rc->getReshapedString(name);
 			req->setInitialTagValueZoom(tag, value, rc->getZoom(), obj);
