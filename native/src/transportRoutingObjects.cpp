@@ -205,6 +205,7 @@ TransportRoute::TransportRoute(SHARED_PTR<TransportRoute>& base, vector<SHARED_P
 	type = base->type;
 	color = base->color;
 	schedule = base->schedule;
+	tags = base->tags;
 
 	forwardWays = cforwardWays;
 	forwardStops = cforwardStops;
@@ -385,6 +386,28 @@ void TransportRoute::addTag(const std::string& key, const std::string& value) {
 
 void TransportRoute::setTags(UNORDERED_map<std::string, std::string> newTags) {
 	tags = std::move(newTags);
+}
+
+bool TransportRoute::hasOpeningHours() {
+	if (!openingHoursParsed) {
+		const auto it = tags.find(OPENING_HOURS_KEY);
+		if (it != tags.end() && !it->second.empty()) {
+			openingHours = OpeningHoursParser::parseOpenedHours(it->second);
+		}
+		openingHoursParsed = true;
+	}
+	return openingHours != nullptr;
+}
+
+bool TransportRoute::isClosedByOpeningHours(int64_t minute) {
+	if (!hasOpeningHours()) {
+		return false;
+	}
+	if (minute != checkedMinute) {
+		closedAtCheckedMinute = !openingHours->isOpenedForTime(localtime((time_t)(minute * 60)));
+		checkedMinute = minute;
+	}
+	return closedAtCheckedMinute;
 }
 
 std::string TransportRoute::getInterval() const {

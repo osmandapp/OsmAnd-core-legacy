@@ -471,7 +471,8 @@ std::pair<double, double> getProjection(double lat, double lon, double fromLat, 
 double getOrthogonalDistance(double lat, double lon, double fromLat, double fromLon, double toLat, double toLon);
 double scalarMultiplication(double xA, double yA, double xB, double yB, double xC, double yC);
 
-std::string to_lowercase(const std::string& in);
+std::string to_lowercase(const std::string& in); // only Latin a-z
+std::string to_lowercase_utf8(const std::string& in); // all alphabets, on Android 7 only Latin a-z
 std::vector<std::string> split_string(const std::string& str, const std::string& delimiters);
 bool endsWith(const std::string& str, const std::string& suffix);
 bool startsWith(const std::string& str, const std::string& prefix);

@@ -40,6 +40,14 @@ struct TransportRoutingConfiguration {
 	int32_t defaultChangeTime = 0;
 	UNORDERED(map)<string, int32_t> changingTimes;
 
+	// Departure time in ms since epoch. When set (> 0), a route with opening_hours=* is not boarded at a time
+	// when it does not run (e.g. night buses during the day). 0 - opening_hours are ignored.
+	int64_t departureTime = 0;
+
+	// Lines of these operators are never boarded (OsmAnd#27090). NO_OPERATOR stands for lines without operator tag.
+	const string NO_OPERATOR = "-";
+	UNORDERED(set)<string> avoidOperators;
+
 	bool useSchedule = false;
 
 	int32_t scheduleTimeOfDay = 12 * 60 * 6;
@@ -52,6 +60,10 @@ struct TransportRoutingConfiguration {
 
 	TransportRoutingConfiguration(SHARED_PTR<GeneralRouter> prouter,
 								  MAP_STR_STR params);
+
+	void addAvoidOperator(const std::string &operatorName);
+	bool hasAvoidOperators() const;
+	bool isAvoidedOperator(const std::string &operatorName) const;
 
 	float getSpeedByRouteType(std::string routeType);
 	dynbitset getRawBitset(std::string tg, std::string vl);

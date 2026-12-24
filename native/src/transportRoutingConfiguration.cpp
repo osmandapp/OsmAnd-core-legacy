@@ -49,6 +49,26 @@ TransportRoutingConfiguration::TransportRoutingConfiguration(SHARED_PTR<GeneralR
 	}
 }
 
+static std::string normalizeOperator(const std::string &operatorName) {
+	return to_lowercase_utf8(trim(operatorName));
+}
+
+void TransportRoutingConfiguration::addAvoidOperator(const std::string &operatorName) {
+	const std::string key = normalizeOperator(operatorName);
+	if (!key.empty()) {
+		avoidOperators.insert(key);
+	}
+}
+
+bool TransportRoutingConfiguration::hasAvoidOperators() const {
+	return !avoidOperators.empty();
+}
+
+bool TransportRoutingConfiguration::isAvoidedOperator(const std::string &operatorName) const {
+	const std::string key = normalizeOperator(operatorName);
+	return avoidOperators.count(key.empty() ? NO_OPERATOR : key) > 0;
+}
+
 float TransportRoutingConfiguration::getSpeedByRouteType(
 	std::string routeType) {
 	const auto it = speed.find(routeType);
