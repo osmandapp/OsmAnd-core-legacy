@@ -388,7 +388,7 @@ void TransportRoute::setTags(UNORDERED_map<std::string, std::string> newTags) {
 	tags = std::move(newTags);
 }
 
-bool TransportRoute::isClosedByOpeningHours(const tm& time) {
+bool TransportRoute::hasOpeningHours() {
 	if (!openingHoursParsed) {
 		const auto it = tags.find(OPENING_HOURS_KEY);
 		if (it != tags.end() && !it->second.empty()) {
@@ -396,7 +396,18 @@ bool TransportRoute::isClosedByOpeningHours(const tm& time) {
 		}
 		openingHoursParsed = true;
 	}
-	return openingHours != nullptr && !openingHours->isOpenedForTime(time);
+	return openingHours != nullptr;
+}
+
+bool TransportRoute::isClosedByOpeningHours(int64_t minute) {
+	if (!hasOpeningHours()) {
+		return false;
+	}
+	if (minute != checkedMinute) {
+		closedAtCheckedMinute = !openingHours->isOpenedForTime(localtime((time_t)(minute * 60)));
+		checkedMinute = minute;
+	}
+	return closedAtCheckedMinute;
 }
 
 std::string TransportRoute::getInterval() const {

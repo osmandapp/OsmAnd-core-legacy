@@ -144,6 +144,8 @@ struct TransportRoute : public MapObject {
 	UNORDERED_map<std::string, std::string> tags;
 	std::shared_ptr<OpeningHoursParser::OpeningHours> openingHours;
 	bool openingHoursParsed = false;
+	int64_t checkedMinute = INT64_MIN;
+	bool closedAtCheckedMinute = false;
 
 	TransportRoute();
 	TransportRoute(SHARED_PTR<TransportRoute>& base, vector<SHARED_PTR<TransportStop>>& cforwardStops, vector<SHARED_PTR<Way>>& cforwardWays);
@@ -164,9 +166,11 @@ struct TransportRoute : public MapObject {
 	int parseIntervalTagToSeconds(const std::string& interval);
 	void addTag(const std::string& key, const std::string& value);
 	void setTags(UNORDERED_map<std::string, std::string> newTags);
-	// true if the route has opening_hours=* and does not run at the given time.
+	bool hasOpeningHours();
+	// true if the route has opening_hours=* and does not run at the given minute since epoch.
 	// Routes without opening_hours or with values that cannot be parsed are always open.
-	bool isClosedByOpeningHours(const tm& time);
+	// The last answer is cached because the router checks the same line many times at nearly the same time.
+	bool isClosedByOpeningHours(int64_t minute);
 };
 
 

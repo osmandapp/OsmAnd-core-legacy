@@ -149,8 +149,8 @@ static bool isClosedByOpeningHours(unique_ptr<TransportRoutingContext>& ctx, SHA
 	if (ctx->cfg->departureTime <= 0) {
 		return false;
 	}
-	time_t boardingTime = (time_t)(ctx->cfg->departureTime / 1000 + (int64_t)secondsFromStart);
-	return route->isClosedByOpeningHours(localtime(boardingTime));
+	int64_t minute = (ctx->cfg->departureTime + (int64_t)(secondsFromStart * 1000)) / 60000;
+	return route->isClosedByOpeningHours(minute);
 }
 
 void TransportRoutePlanner::buildTransportRoute(unique_ptr<TransportRoutingContext>& ctx,
