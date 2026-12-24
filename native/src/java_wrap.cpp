@@ -622,6 +622,7 @@ jfieldID jfield_TransportRoutingConfiguration_increaseForAlternativesRoutes = NU
 jfieldID jfield_TransportRoutingConfiguration_increaseForAltRoutesWalking = NULL;
 jfieldID jfield_TransportRoutingConfiguration_combineAltRoutesDiffStops = NULL;
 jfieldID jfield_TransportRoutingConfiguration_combineAltRoutesSumDiffStops = NULL;
+jmethodID jmethod_TransportRoutingConfiguration_getAvoidOperatorNames = NULL;
 
 // jfieldID jfield_TransportRoutingConfiguration_rawTypes = NULL;
 // jfieldID jfield_jclass_TransportRoutingConfiguration_speed = NULL;
@@ -1100,6 +1101,8 @@ void loadJniRenderingContext(JNIEnv* env) {
 		getFid(env, jclass_TransportRoutingConfiguration, "combineAltRoutesDiffStops", "I");
 	jfield_TransportRoutingConfiguration_combineAltRoutesSumDiffStops =
 		getFid(env, jclass_TransportRoutingConfiguration, "combineAltRoutesSumDiffStops", "I");
+	jmethod_TransportRoutingConfiguration_getAvoidOperatorNames =
+		env->GetMethodID(jclass_TransportRoutingConfiguration, "getAvoidOperatorNames", "()[Ljava/lang/String;");
 	// jfield_TransportRoutingConfiguration_rawTypes = getFid(env, jclass_TransportRoutingConfiguration, "rawTypes",
 	// "__"); jfield_TransportRoutingConfiguration_speed = getFid(env, jclass_TransportRoutingConfiguration, "speed",
 	// "___");
@@ -2322,6 +2325,12 @@ void parseTransportRoutingConfiguration(JNIEnv* ienv, shared_ptr<TransportRoutin
 		ienv->GetIntField(jTransportConfig, jfield_TransportRoutingConfiguration_scheduleMaxTime);
 	rConfig->departureTime =
 		ienv->GetLongField(jTransportConfig, jfield_TransportRoutingConfiguration_departureTime);
+	jobjectArray avoidOperatorNames = (jobjectArray)ienv->CallObjectMethod(
+		jTransportConfig, jmethod_TransportRoutingConfiguration_getAvoidOperatorNames);
+	for (const string& operatorName : convertJArrayToStrings(ienv, avoidOperatorNames)) {
+		rConfig->addAvoidOperator(operatorName);
+	}
+	ienv->DeleteLocalRef(avoidOperatorNames);
 	rConfig->maxRouteDistance =
 		ienv->GetIntField(jTransportConfig, jfield_TransportRoutingConfiguration_maxRouteDistance);
 	rConfig->maxRouteIncreaseSpeed =
