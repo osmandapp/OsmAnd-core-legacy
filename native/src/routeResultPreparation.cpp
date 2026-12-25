@@ -128,9 +128,46 @@ void validateAllPointsConnected(vector<SHARED_PTR<RouteSegmentResult> >& result)
     }
 }
 
+bool isViaCopy(const SHARED_PTR<RouteDataObject>& road) {
+    return road->getValue(VIA_COPY_TAG) == "yes";
+}
+
+SHARED_PTR<RouteSegmentResult> findViaWay(RoutingContext* ctx, const SHARED_PTR<RouteDataObject>& from, int junction, const SHARED_PTR<RouteDataObject>& copy) {
+    int64_t copyEnd = getPoint(copy, copy->getPointsLength() - 1);
+    for (const auto& s : ctx->loadRouteSegment(from->pointsX[junction], from->pointsY[junction])) {
+        int start = s->getSegmentStart(), last = s->road->getPointsLength() - 1;
+        int end = start == 0 ? last : 0;
+        if ((start == 0 || start == last) && !isViaCopy(s->road) && getPoint(s->road, end) == copyEnd) {
+            return std::make_shared<RouteSegmentResult>(s->road, start, end);
+        }
+    }
+    return nullptr;
+}
+
+void replaceViaCopies(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
+    for (int i = 1; i + 1 < result.size(); i++) {
+        auto from = result[i - 1], lead = result[i], copy = result[i + 1];
+        if (!isViaCopy(lead->object) || !isViaCopy(copy->object)) {
+            continue;
+        }
+        int junction = from->getEndPointIndex() + (from->isForwardDirection() ? 1 : -1);
+        if (junction < 0 || junction >= from->object->getPointsLength()) {
+            junction = from->getEndPointIndex();
+        }
+        auto via = findViaWay(ctx, from->object, junction, copy->object);
+        if (via) {
+            from->setEndPointIndex(junction);
+            via->routingTime = lead->routingTime + copy->routingTime;
+            result[i] = via;
+            result.erase(result.begin() + i + 1);
+        }
+    }
+}
+
 // try to attach all segments except with current id
 void attachSegments(RoutingContext* ctx, const SHARED_PTR<RouteSegment>& routeSegment, const SHARED_PTR<RouteDataObject>& road, const SHARED_PTR<RouteSegmentResult>& rr, int64_t previousRoadId, int pointInd, int64_t prevL, int64_t nextL) {
-    if (routeSegment->road->getId() != road->getId() && routeSegment->road->getId() != previousRoadId) {
+    if (routeSegment->road->getId() != road->getId() && routeSegment->road->getId() != previousRoadId
+            && !isViaCopy(routeSegment->road)) {
         auto addRoad = routeSegment->road;
         //checkAndInitRouteRegion(ctx, addRoad); ? TODO
         // Future: restrictions can be considered as well
@@ -2290,6 +2327,7 @@ void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
 }
 
 vector<SHARED_PTR<RouteSegmentResult> > prepareResult(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
+	replaceViaCopies(ctx, result);
 	combineWayPointsForAreaRouting(ctx, result);
 	validateAllPointsConnected(result);
 	splitRoadsAndAttachRoadSegments(ctx, result);

@@ -6,6 +6,7 @@
 #include "commonOsmAndCore.h"
 
 const string UNMATCHED_HIGHWAY_TYPE = "unmatched";
+const string VIA_COPY_TAG = "osmand_via_copy";
 
 struct RouteSegmentResult;
 struct FinalRouteSegment;
@@ -22,6 +23,8 @@ void combineWayPointsForAreaRouting(RoutingContext* ctx, vector<SHARED_PTR<Route
 void printResults(RoutingContext* ctx, int startX, int startY, int endX, int endY, vector<SHARED_PTR<RouteSegmentResult> >& result);
 vector<SHARED_PTR<RouteSegmentResult> > prepareResult(RoutingContext* ctx, SHARED_PTR<FinalRouteSegment> finalSegment);
 vector<SHARED_PTR<RouteSegmentResult> > prepareResult(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result);
+
+void replaceViaCopies(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result);
 
 vector<int> parseTurnLanes(const SHARED_PTR<RouteDataObject>& ro, double dirToNorthEastPi);
 vector<int> parseLanes(const SHARED_PTR<RouteDataObject>& ro, double dirToNorthEastPi);
