@@ -70,13 +70,10 @@ bool RoundaboutTurn::isMiniRoundabout(SHARED_PTR<RouteSegmentResult> prev, SHARE
 SHARED_PTR<TurnType> RoundaboutTurn::processRoundaboutTurn() {
     int exit = 1;
     auto last = current;
-    auto firstRoundabout = current;
-    auto lastRoundabout = current;
     for (int j = iteration; j < routeSegmentResults.size(); j++) {
         auto rnext = routeSegmentResults[j];
         last = rnext;
         if (rnext->object->roundabout()) {
-            lastRoundabout = rnext;
             bool plus = rnext->getStartPointIndex() < rnext->getEndPointIndex();
             int k = rnext->getStartPointIndex();
             if (j == iteration) {
@@ -96,8 +93,7 @@ SHARED_PTR<TurnType> RoundaboutTurn::processRoundaboutTurn() {
     }
     // combine all roundabouts
     auto t = TurnType::getPtrExitTurn(exit, 0, isClockwise(leftSide));
-    float turnAngle = calculateRoundaboutTurnAngle(last, firstRoundabout, lastRoundabout, -1);
-    t->setTurnAngle(turnAngle);
+    t->setTurnAngle(calculatePassedTurnAngle(last, t->isLeftSide()));
     return t;
 }
 
@@ -145,28 +141,29 @@ bool RoundaboutTurn::isClockwise(bool defaultValue) {
     return turnSum > 0;
 }
 
-float RoundaboutTurn::calculateRoundaboutTurnAngle(const SHARED_PTR<RouteSegmentResult>& last,
-                                                   const SHARED_PTR<RouteSegmentResult>& firstRoundabout,
-                                                   const SHARED_PTR<RouteSegmentResult>& lastRoundabout, int ind) {
-    float turnAngle;
-    // usually covers more than expected
-    float turnAngleBasedOnOutRoads = (float) degreesDiff(
-            ind < 0 ? last->getBearingBegin() : last->getBearingBegin(ind, DIST_BEARING_DETECT), prev->getBearingEnd());
-    // Angle based on circle method tries
-    // 1. to calculate antinormal to roundabout circle on roundabout entrance and
-    // 2. normal to roundabout circle on roundabout exit
-    // 3. calculate angle difference
-    // This method doesn't work if you go from S to N touching only 1 point of roundabout,
-    // but it is very important to identify very sharp or very large angle to understand did you pass whole roundabout or small entrance
-    float turnAngleBasedOnCircle = (float) -degreesDiff(firstRoundabout->getBearingBegin(),
-            ind < 0 ? last->getBearingEnd() : lastRoundabout->getBearingEnd(ind, DIST_BEARING_DETECT) + 180);
-    if (abs(turnAngleBasedOnOutRoads) > 120) {
-        // correctly identify if angle is +- 180, so we approach from left or right side
-        turnAngle = turnAngleBasedOnCircle;
-    } else {
-        turnAngle = turnAngleBasedOnOutRoads;
+float RoundaboutTurn::calculatePassedTurnAngle(const SHARED_PTR<RouteSegmentResult>& last, bool clockwise) {
+    double sum = 0;
+    double bearing = prev->getBearingEnd();
+    for (int j = iteration; j < routeSegmentResults.size(); j++) {
+        const auto& s = routeSegmentResults[j];
+        if (!s->object->roundabout()) {
+            break;
+        }
+        int step = s->getStartPointIndex() < s->getEndPointIndex() ? 1 : -1;
+        for (int k = s->getStartPointIndex(); k != s->getEndPointIndex(); k += step) {
+            double dx = (double) s->object->pointsX[k + step] - (double) s->object->pointsX[k];
+            double dy = (double) s->object->pointsY[k + step] - (double) s->object->pointsY[k];
+            if (dx != 0 || dy != 0) {
+                double next = atan2(dx, -dy) * 180 / M_PI;
+                sum += degreesDiff(next, bearing);
+                bearing = next;
+            }
+        }
     }
-    return turnAngle;
+    if (!last->object->roundabout()) {
+        sum += degreesDiff(last->getBearingBegin(), bearing);
+    }
+    return (float) (clockwise ? std::max(-179.0, std::min(180.0, sum)) : std::max(-180.0, std::min(179.0, sum)));
 }
 
 SHARED_PTR<TurnType> RoundaboutTurn::processMiniRoundaboutTurn() {

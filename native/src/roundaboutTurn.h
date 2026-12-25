@@ -27,7 +27,7 @@ private:
     bool isClockwise(bool defaultValue);
     SHARED_PTR<TurnType> processMiniRoundaboutTurn();
     SHARED_PTR<RoadSplitStructure> calculateSimpleRoadSplitStructure(const vector<SHARED_PTR<RouteSegmentResult>>& attachedRoutes);
-    float calculateRoundaboutTurnAngle(const SHARED_PTR<RouteSegmentResult>& last, const SHARED_PTR<RouteSegmentResult>& firstRoundabout, const SHARED_PTR<RouteSegmentResult>& lastRoundabout, int ind);
+    float calculatePassedTurnAngle(const SHARED_PTR<RouteSegmentResult>& last, bool clockwise);
 };
 
 
