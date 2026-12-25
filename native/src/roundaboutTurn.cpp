@@ -72,6 +72,8 @@ SHARED_PTR<TurnType> RoundaboutTurn::processRoundaboutTurn() {
     auto last = current;
     auto firstRoundabout = current;
     auto lastRoundabout = current;
+    bool clockwise = isClockwise(leftSide);
+    bool exitInside = isExitInside(clockwise);
     for (int j = iteration; j < routeSegmentResults.size(); j++) {
         auto rnext = routeSegmentResults[j];
         last = rnext;
@@ -84,7 +86,7 @@ SHARED_PTR<TurnType> RoundaboutTurn::processRoundaboutTurn() {
                 //                    k = plus ? k + 1 : k - 1;
             }
             while (k != rnext->getEndPointIndex()) {
-                int attachedRoads = (int)rnext->getAttachedRoutes(k).size();
+                int attachedRoads = countExits(rnext, k, clockwise, exitInside);
                 if (attachedRoads > 0) {
                     exit++;
                 }
@@ -95,7 +97,7 @@ SHARED_PTR<TurnType> RoundaboutTurn::processRoundaboutTurn() {
         }
     }
     // combine all roundabouts
-    auto t = TurnType::getPtrExitTurn(exit, 0, isClockwise(leftSide));
+    auto t = TurnType::getPtrExitTurn(exit, 0, clockwise);
     float turnAngle = calculateRoundaboutTurnAngle(last, firstRoundabout, lastRoundabout, -1);
     t->setTurnAngle(turnAngle);
     return t;
@@ -106,7 +108,7 @@ static const double MIN_ROUNDABOUT_TURN_SUM = 30;
 
 // Direction the route goes round, taken from the geometry of the roundabout ways it passes:
 // junction=circular may be two-way (#13497), so the driving side alone is not enough.
-// Returns defaultValue when the passed part turns too little to tell.
+// When the passed part turns too little to tell, returns defaultValue, inverted against the oneway.
 bool RoundaboutTurn::isClockwise(bool defaultValue) {
     double turnSum = 0;
     int64_t px = 0, py = 0;
@@ -139,10 +141,46 @@ bool RoundaboutTurn::isClockwise(bool defaultValue) {
         }
     }
     if (std::abs(turnSum) < MIN_ROUNDABOUT_TURN_SUM) {
-        return defaultValue;
+        int oneway = current->object->getOneway();
+        bool plus = current->getStartPointIndex() < current->getEndPointIndex();
+        return oneway != 0 && (oneway > 0) != plus ? !defaultValue : defaultValue;
     }
     // y31 grows to the south, so a positive turn is clockwise on the map
     return turnSum > 0;
+}
+
+bool RoundaboutTurn::isExitInside(bool clockwise) {
+    for (int j = iteration + 1; j < routeSegmentResults.size(); j++) {
+        const auto& s = routeSegmentResults[j];
+        if (!s->object->roundabout()) {
+            const auto& ring = routeSegmentResults[j - 1];
+            return isInside(ring, ring->getEndPointIndex(), s, clockwise);
+        }
+    }
+    return false;
+}
+
+int RoundaboutTurn::countExits(const SHARED_PTR<RouteSegmentResult>& ring, int point, bool clockwise, bool countInside) {
+    int count = 0;
+    for (const auto& attached : ring->getAttachedRoutes(point)) {
+        if (countInside || !isInside(ring, point, attached, clockwise)) {
+            count++;
+        }
+    }
+    return count;
+}
+
+bool RoundaboutTurn::isInside(const SHARED_PTR<RouteSegmentResult>& ring, int point,
+                              const SHARED_PTR<RouteSegmentResult>& road, bool clockwise) {
+    bool plus = ring->getStartPointIndex() < ring->getEndPointIndex();
+    int size = (int) ring->object->pointsX.size();
+    int first = plus ? 0 : size - 1;
+    int last = plus ? size - 1 : 0;
+    float from = point == first ? ring->getBearingBegin(point, 1) : ring->getBearingEnd(point, 1);
+    float to = point == last ? ring->getBearingEnd(point, 1) : ring->getBearingBegin(point, 1);
+    float backAngle = (float) normalizeDegrees360(from + 180 - to);
+    float roadAngle = (float) normalizeDegrees360(road->getBearingBegin() - to);
+    return clockwise ? roadAngle < backAngle : roadAngle > backAngle;
 }
 
 float RoundaboutTurn::calculateRoundaboutTurnAngle(const SHARED_PTR<RouteSegmentResult>& last,
