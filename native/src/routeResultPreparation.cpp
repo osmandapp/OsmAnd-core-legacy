@@ -677,6 +677,7 @@ std::array<int, 3> findActiveIndex(SHARED_PTR<RouteSegmentResult> prevSegm, SHAR
 
 vector<int> getTurnLanesInfo(SHARED_PTR<RouteSegmentResult>& prevSegm, SHARED_PTR<RouteSegmentResult>& currentSegm, int mainTurnType) {
     string turnLanes = getTurnLanesString(prevSegm);
+    bool inherited = turnLanes.empty();
     vector<int> lanesArray;
     if (turnLanes.empty()) {
         if (prevSegm->turnType && !prevSegm->turnType->getLanes().empty() && prevSegm->distance < 60) {
@@ -735,6 +736,10 @@ vector<int> getTurnLanesInfo(SHARED_PTR<RouteSegmentResult>& prevSegm, SHARED_PT
     if (!isSet) {
         // Manually set the allowed lanes.
         isSet = setAllowedLanes(mainTurnType, lanesArray);
+    }
+    if (!isSet && inherited) {
+        // Lanes taken over from the previous turn that allow none of this turn would show no lane to take (#20765)
+        return vector<int>();
     }
     return lanesArray;
 }
@@ -1232,9 +1237,19 @@ bool containsAll(vector<int> a, vector<int> b) {
 	return true;
 }
 
+bool isFootOrCycleWay(const SHARED_PTR<RouteSegmentResult>& r) {
+    string highway = r->object->getHighway();
+    return highway == "footway" || highway == "path" || highway == "cycleway"
+        || highway == "pedestrian" || highway == "steps" || highway == "bridleway";
+}
+
 SHARED_PTR<TurnType> attachKeepLeftInfoAndLanes(bool leftSide, SHARED_PTR<RouteSegmentResult>& prevSegm, SHARED_PTR<RouteSegmentResult>& currentSegm,
                                                 bool twiceRoadPresent, float prevBearingEnd) {
     auto attachedRoutes = currentSegm->getAttachedRoutes(currentSegm->getStartPointIndex());
+    // A sidewalk or crossing that leaves a road is not a branch of that road to keep left or right of (#20765)
+    if (!isFootOrCycleWay(prevSegm) && !isFootOrCycleWay(currentSegm)) {
+        attachedRoutes.erase(std::remove_if(attachedRoutes.begin(), attachedRoutes.end(), isFootOrCycleWay), attachedRoutes.end());
+    }
     if (attachedRoutes.empty()) {
         return nullptr;
     }
@@ -1283,6 +1298,101 @@ float getBearingEndExtended(vector<SHARED_PTR<RouteSegmentResult> >& result, int
         length += before->distance;
     }
     return bearing;
+}
+
+bool isRestricted(SHARED_PTR<RouteSegmentResult>& prev, SHARED_PTR<RouteSegmentResult>& attached) {
+    for (int k = 0; k < prev->object->getRestrictionLength(); k++) {
+        if (prev->object->getRestrictionId(k) == attached->object->getId() &&
+            prev->object->getRestrictionType(k) <= RESTRICTION_NO_STRAIGHT_ON) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// One arrow for each road leaving the junction, named by its angle, with the route's arrow active (#20765).
+// Sidewalks and cycleways are left out while the route is on a road. A road with one lane gets one lane
+// holding up to three arrows; more lanes share the arrows from left to right.
+vector<int> getJunctionLanes(SHARED_PTR<RouteSegmentResult>& prev, SHARED_PTR<RouteSegmentResult>& rr, double mpi, int routeTurn) {
+    auto attached = rr->getAttachedRoutes(rr->getStartPointIndex());
+    if (!isFootOrCycleWay(prev) && !isFootOrCycleWay(rr)) {
+        attached.erase(std::remove_if(attached.begin(), attached.end(), isFootOrCycleWay), attached.end());
+    }
+    if (attached.empty()) {
+        return vector<int>();
+    }
+    vector<pair<double, int>> byAngle;
+    auto put = [&byAngle](double angle, int turn) {
+        for (auto& p : byAngle) {
+            if (p.first == angle) {
+                p.second = turn;
+                return;
+            }
+        }
+        byAngle.push_back(std::make_pair(angle, turn));
+    };
+    put(mpi, routeTurn);
+    for (auto& a : attached) {
+        double deviation = degreesDiff(prev->getBearingEnd(), a->getBearingBegin());
+        if (isRestricted(prev, a) || isOppositeWay(prev, a, deviation) || std::abs(deviation) > 165) {
+            continue;
+        }
+        put(deviation, getTurnByAngle(deviation));
+    }
+    // left (positive angle) first
+    std::stable_sort(byAngle.begin(), byAngle.end(),
+                     [](const pair<double, int>& a, const pair<double, int>& b) { return a.first > b.first; });
+    vector<int> turns;
+    for (auto& p : byAngle) {
+        if (std::find(turns.begin(), turns.end(), p.second) == turns.end()) {
+            turns.push_back(p.second);
+        }
+    }
+    if (turns.size() < 2) {
+        return vector<int>();
+    }
+    int lanesCount = countLanesMinOne(prev);
+    vector<int> lanes(lanesCount, 0);
+    int k = (int) turns.size();
+    for (int i = 0; i < lanesCount; i++) {
+        vector<int> laneTurns;
+        if (lanesCount == 1) {
+            laneTurns = turns;
+        } else {
+            int from = (int) ((int64_t) i * k / lanesCount);
+            int to = std::max(from, (int) ((int64_t) (i + 1) * k / lanesCount) - 1);
+            laneTurns.assign(turns.begin() + from, turns.begin() + to + 1);
+        }
+        auto it = std::find(laneTurns.begin(), laneTurns.end(), routeTurn);
+        bool active = it != laneTurns.end();
+        if (active) {
+            laneTurns.erase(it);
+            laneTurns.insert(laneTurns.begin(), routeTurn);
+        }
+        TurnType::setPrimaryTurn(lanes, i, laneTurns[0]);
+        if (laneTurns.size() > 1) {
+            TurnType::setSecondaryTurn(lanes, i, laneTurns[1]);
+        }
+        if (laneTurns.size() > 2) {
+            TurnType::setTertiaryTurn(lanes, i, laneTurns[2]);
+        }
+        if (active) {
+            lanes[i] |= 1;
+        }
+    }
+    return lanes;
+}
+
+// A turn of 45 degrees or more that has no lanes gets a picture of the junction (#20765). Runs after the
+// passes that read lanes, so the picture changes no turn, no voice and no lanes of another turn.
+void addJunctionLanes(vector<SHARED_PTR<RouteSegmentResult> >& result) {
+    for (int i = 1; i < result.size(); i++) {
+        auto& t = result[i]->turnType;
+        if (!t || !t->getLanes().empty() || t->isRoundAbout() || std::abs(t->getTurnAngle()) < TURN_DEGREE_MIN) {
+            continue;
+        }
+        t->setLanes(getJunctionLanes(result[i - 1], result[i], -t->getTurnAngle(), t->getValue()));
+    }
 }
 
 SHARED_PTR<TurnType> getTurnInfo(vector<SHARED_PTR<RouteSegmentResult> >& result, int i, bool leftSide) {
@@ -2275,6 +2385,18 @@ void muteAndRemoveTurns(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
     }
 }
 
+// A pedestrian does not use lanes (#20765)
+void removeLanesForPedestrian(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
+    if (ctx->config->router->getProfile() != GeneralRouterProfile::PEDESTRIAN) {
+        return;
+    }
+    for (auto& r : result) {
+        if (r->turnType) {
+            r->turnType->setLanes(vector<int>());
+        }
+    }
+}
+
 void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResult> >& result) {
     for (int i = 0; i < result.size(); i ++) {
         const auto& turnType = getTurnInfo(result, i, ctx->leftSideNavigation);
@@ -2286,6 +2408,8 @@ void prepareTurnResults(RoutingContext* ctx, vector<SHARED_PTR<RouteSegmentResul
     justifyUTurns(ctx->leftSideNavigation, result);
     avoidKeepForThroughMoving(result);
     muteAndRemoveTurns(ctx, result);
+    addJunctionLanes(result);
+    removeLanesForPedestrian(ctx, result);
     addTurnInfoDescriptions(result);
 }
 
