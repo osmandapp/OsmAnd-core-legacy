@@ -36,6 +36,8 @@ using google::protobuf::io::FileOutputStream;
 static uint zoomForBaseRouteRendering = 13;
 static uint detailedZoomStartForRouteSection = 13;
 static uint zoomOnlyForBasemaps = 11;
+static uint basemapDeepestRoadsLevel = 1;
+static uint basemapUpscaleZooms = 3;
 // Coastlines of the detailed maps are used from zoom 11 on, the rest of the basemap stays up to zoomOnlyForBasemaps
 static uint zoomOnlyBasemapCoastlines = 10;
 static uint zoomMaxDetailedForCoastlines = 16;
@@ -3346,6 +3348,37 @@ static void readDetailedCoastlines(SearchQuery* q, std::vector<FoundMapDataObjec
 	q->publisher->clear();
 }
 
+static void readUpscaledBasemapObjects(SearchQuery* q, std::vector<FoundMapDataObject>& basemapResult) {
+	const auto openFilesSnapshot = getOpenFilesSnapshot();
+	SearchQuery w = *q;
+	w.zoom = 0;
+	for (const auto& file : openFilesSnapshot) {
+		if (file->isBasemap() && file->mapIndexes.front()->levels.size() > basemapDeepestRoadsLevel) {
+			w.zoom = std::max(w.zoom, file->mapIndexes.front()->levels[basemapDeepestRoadsLevel].maxZoom);
+		}
+	}
+	if (q->zoom <= w.zoom || q->zoom > w.zoom + basemapUpscaleZooms) {
+		return;
+	}
+	q->publisher->clear();
+	for (const auto& file : openFilesSnapshot) {
+		if (file->isBasemap()) {
+			if (q->req != NULL) {
+				q->req->clearState();
+			}
+			readMapObjects(&w, file.get());
+		}
+	}
+	for (const auto& r : q->publisher->result) {
+		if (r.obj->contains("natural", "coastline")) {
+			delete r.obj;
+		} else {
+			basemapResult.push_back(r);
+		}
+	}
+	q->publisher->clear();
+}
+
 ResultPublisher* searchObjectsForRendering(SearchQuery* q, bool skipDuplicates, std::string msgNothingFound,
 										   int& renderedState) {
 	int count = 0;
@@ -3392,10 +3425,14 @@ ResultPublisher* searchObjectsForRendering(SearchQuery* q, bool skipDuplicates, 
 	} else {
 		float ocean = q->oceanTiles > 0 ? ((float)q->ocean) / q->oceanTiles : 0;
 		bool addBasemapCoastlines = true;
-		bool emptyData = q->zoom > zoomOnlyForBasemaps && tempResult.empty() && coastLines.empty();
+		bool noDetailedData = tempResult.empty() && coastLines.empty();
+		bool emptyData = q->zoom > zoomOnlyForBasemaps && noDetailedData;
 		// determine if there are enough objects like land/lake..
 		bool basemapMissing = q->zoom <= zoomOnlyForBasemaps && basemapCoastLines.empty() && !basemapExists;
 		bool contourLinesOnly = q->isContourLinesOnly();
+		if (noDetailedData && !contourLinesOnly) {
+			readUpscaledBasemapObjects(q, basemapResult);
+		}
 		// bool detailedLandData = q->zoom >= 14 && tempResult.size() > 0 && objectsFromMapSectionRead;
 		bool coastlinesWereAdded = false;
 		bool detailedCoastlinesWereAdded = false;
