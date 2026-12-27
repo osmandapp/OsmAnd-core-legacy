@@ -36,6 +36,7 @@ using google::protobuf::io::FileOutputStream;
 static uint zoomForBaseRouteRendering = 13;
 static uint detailedZoomStartForRouteSection = 13;
 static uint zoomOnlyForBasemaps = 11;
+static uint zoomMaxUpscaledBasemap = 14;
 // Coastlines of the detailed maps are used from zoom 11 on, the rest of the basemap stays up to zoomOnlyForBasemaps
 static uint zoomOnlyBasemapCoastlines = 10;
 static uint zoomMaxDetailedForCoastlines = 16;
@@ -3346,6 +3347,30 @@ static void readDetailedCoastlines(SearchQuery* q, std::vector<FoundMapDataObjec
 	q->publisher->clear();
 }
 
+static void readUpscaledBasemapObjects(SearchQuery* q, std::vector<FoundMapDataObject>& basemapResult) {
+	SearchQuery w = *q;
+	w.zoom = zoomOnlyForBasemaps;
+	const auto openFilesSnapshot = getOpenFilesSnapshot();
+	for (auto i = openFilesSnapshot.begin(); i != openFilesSnapshot.end() && !q->isCancelled(); i++) {
+		if (!i->get()->isBasemap() || q->skipByContourLinesMode(i->get())) {
+			continue;
+		}
+		if (q->req != NULL) {
+			q->req->clearState();
+		}
+		q->publisher->clear();
+		readMapObjects(&w, i->get());
+		for (auto& r : q->publisher->result) {
+			if (r.obj->contains("natural", "coastline")) {
+				delete r.obj;
+			} else {
+				basemapResult.push_back(r);
+			}
+		}
+		q->publisher->clear();
+	}
+}
+
 ResultPublisher* searchObjectsForRendering(SearchQuery* q, bool skipDuplicates, std::string msgNothingFound,
 										   int& renderedState) {
 	int count = 0;
@@ -3393,6 +3418,9 @@ ResultPublisher* searchObjectsForRendering(SearchQuery* q, bool skipDuplicates, 
 		float ocean = q->oceanTiles > 0 ? ((float)q->ocean) / q->oceanTiles : 0;
 		bool addBasemapCoastlines = true;
 		bool emptyData = q->zoom > zoomOnlyForBasemaps && tempResult.empty() && coastLines.empty();
+		if (emptyData && q->zoom <= zoomMaxUpscaledBasemap) {
+			readUpscaledBasemapObjects(q, basemapResult);
+		}
 		// determine if there are enough objects like land/lake..
 		bool basemapMissing = q->zoom <= zoomOnlyForBasemaps && basemapCoastLines.empty() && !basemapExists;
 		bool contourLinesOnly = q->isContourLinesOnly();
