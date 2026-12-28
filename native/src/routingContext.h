@@ -100,8 +100,6 @@ struct RoutingContext {
 	int targetSegmentInd;
 	bool targetTransportStop;
 	std::string finishAddress;
-	int finishX = 0;
-	int finishY = 0;
 	bool publicTransport;
     int dijkstraMode;
 	bool basemap;
@@ -527,13 +525,6 @@ struct RoutingContext {
 	bool planRouteIn2Directions() { return getPlanRoadDirection() == 0; }
 
 	int getPlanRoadDirection() { return config->planRoadDirection; }
-
-	void setFinishPoint(int x31, int y31) {
-		finishX = x31;
-		finishY = y31;
-	}
-
-	bool isFinishPoint(int x31, int y31) { return finishX == x31 && finishY == y31; }
 
 	void initTargetPoint(SHARED_PTR<RouteSegmentPoint>& end) {
 		targetX = end->preciseX;

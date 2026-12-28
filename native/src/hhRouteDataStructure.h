@@ -14,6 +14,8 @@ struct HHRoutingConfig
 	float DIJKSTRA_DIRECTION = 0; // 0 - 2 directions, 1 - positive, -1 - reverse
 
 	double INITIAL_DIRECTION = 0;
+	bool INTERMEDIATE_START = false;
+	std::string FINISH_ADDRESS;
 	static const int CALCULATE_ALL_DETAILED = 3;
 	static const int STATS_VERBOSE_LEVEL = 0;
 	
