@@ -19,6 +19,7 @@ static const bool DEBUG_PRECISE_DIST_MEASUREMENT = false;
 
 // Check issue #8649
 static const double GPS_POSSIBLE_ERROR = 7;
+static const double FINISH_STREET_PRIORITY = 2;
 
 static double squareRootDist(int x1, int y1, int x2, int y2) {
 		if (DEBUG_PRECISE_DIST_MEASUREMENT) {
@@ -973,6 +974,63 @@ bool sortRoutePoints(const SHARED_PTR<RouteSegmentPoint>& i, const SHARED_PTR<Ro
 	return (i->dist < j->dist);
 }
 
+static bool isWordChar(char c) {
+	return isalnum((unsigned char)c) || ((unsigned char)c) >= 0x80;
+}
+
+static bool containsWords(const string& text, const string& words) {
+	if (words.empty()) {
+		return false;
+	}
+	for (size_t i = text.find(words); i != string::npos; i = text.find(words, i + 1)) {
+		size_t end = i + words.length();
+		if ((i == 0 || !isWordChar(text[i - 1])) && (end == text.length() || !isWordChar(text[end]))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static bool isStreetOfAddress(const SHARED_PTR<RouteDataObject>& road, const string& address) {
+	const auto& rules = road->region->routeEncodingRules;
+	for (const auto& n : road->names) {
+		bool name = n.first == road->region->nameTypeRule ||
+					(n.first >= 0 && n.first < (int)rules.size() && startsWith(rules[n.first].getTag(), "name:"));
+		if (name && containsWords(address, n.second)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// the street of the address and unnamed service roads that start from it
+static void preferFinishStreet(vector<SHARED_PTR<RouteSegmentPoint>>& list, const string& address) {
+	UNORDERED(set)<int64_t> streetPoints;
+	vector<SHARED_PTR<RouteSegmentPoint>> serviceRoads;
+	for (auto& p : list) {
+		const auto& road = p->road;
+		if (isStreetOfAddress(road, address)) {
+			p->dist /= FINISH_STREET_PRIORITY * FINISH_STREET_PRIORITY;
+			for (size_t i = 0; i < road->pointsX.size(); i++) {
+				streetPoints.insert(((int64_t)road->pointsX[i] << 31) + road->pointsY[i]);
+			}
+		} else {
+			auto name = road->names.find(road->region->nameTypeRule);
+			if ((name == road->names.end() || name->second.empty()) && road->getHighway() == "service") {
+				serviceRoads.push_back(p);
+			}
+		}
+	}
+	for (auto& p : serviceRoads) {
+		for (size_t i = 0; i < p->road->pointsX.size(); i++) {
+			if (streetPoints.count(((int64_t)p->road->pointsX[i] << 31) + p->road->pointsY[i]) > 0) {
+				p->dist /= FINISH_STREET_PRIORITY * FINISH_STREET_PRIORITY;
+				break;
+			}
+		}
+	}
+}
+
 SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* ctx) {
 	return findRouteSegment(px, py, ctx, false);
 }
@@ -1024,6 +1082,9 @@ SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* c
 				}
 			}
 		}
+	}
+	if (!transportStop && ctx->isFinishPoint(px, py) && !ctx->finishAddress.empty()) {
+		preferFinishStreet(list, ctx->finishAddress);
 	}
 	sort(list.begin(), list.end(), sortRoutePoints);
 	if (ctx->progress) {

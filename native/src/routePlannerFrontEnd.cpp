@@ -420,6 +420,7 @@ vector<SHARED_PTR<RouteSegmentResult>> RoutePlannerFrontEnd::searchRoute(
 		maxDistance > ctx->config->DEVIATION_RADIUS * 6) {
 		SHARED_PTR<RoutingContext> nctx = buildRoutingContext(ctx->config, RouteCalculationMode::BASE);
 		nctx->progress = ctx->progress;
+		nctx->finishAddress = ctx->finishAddress;
 		vector<SHARED_PTR<RouteSegmentResult>> ls =
 			searchRoute(nctx, startX, startY, endX, endY, intermediatesX, intermediatesY); // iOS (interpoints) 2-phase
 		if (ls.size() == 0) {

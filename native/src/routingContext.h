@@ -99,6 +99,7 @@ struct RoutingContext {
 	int64_t targetRoadId;
 	int targetSegmentInd;
 	bool targetTransportStop;
+	std::string finishAddress;
 	int finishX = 0;
 	int finishY = 0;
 	bool publicTransport;
