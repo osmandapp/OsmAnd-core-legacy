@@ -25,7 +25,7 @@ typedef UNORDERED_map<int64_t, SHARED_PTR<RouteSegment> > VISITED_MAP;
 // typedef std::pair<int, std::pair<string, string> > ROUTE_TRIPLE;
 
 SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* ctx, bool transportStop = false,
-											   int64_t roadId = -1, int segmentInd = 0);
+											   int64_t roadId = -1, int segmentInd = 0, bool destination = false);
 
 vector<SHARED_PTR<RouteSegmentResult> > searchRouteInternal(RoutingContext* ctx, bool leftSideNavigation);
 vector<SHARED_PTR<RouteSegment>> searchRouteInternal(RoutingContext* ctx, SHARED_PTR<RouteSegmentPoint> start,

@@ -97,8 +97,8 @@ SHARED_PTR<RouteSegmentPoint> RoutePlannerFrontEnd::calcPreciseRouteSegmentPoint
 }
 
 bool addSegment(int x31, int y31, RoutingContext* ctx, int indexNotFound, vector<SHARED_PTR<RouteSegmentPoint>>& res,
-				bool transportStop) {
-	auto f = findRouteSegment(x31, y31, ctx, transportStop);
+				bool transportStop, bool destination) {
+	auto f = findRouteSegment(x31, y31, ctx, transportStop, -1, 0, destination);
 	if (!f) {
 		ctx->progress->segmentNotFound = indexNotFound;
 		return false;
@@ -376,7 +376,7 @@ vector<SHARED_PTR<RouteSegmentResult>> RoutePlannerFrontEnd::searchRoute(
 			int sy = i == 0 ? startY : targetsY.at(i - 1);
 			int ex = targetsX.at(i);
 			int ey = targetsY.at(i);
-			HHNetworkRouteRes* res = calculateHHRoute(routePlanner, ctx.get(), sx, sy, ex, ey, dir);
+			HHNetworkRouteRes* res = calculateHHRoute(routePlanner, ctx.get(), sx, sy, ex, ey, dir, i > 0);
 			ctx->config->penaltyForReverseDirection = initialPenalty;
 			if (res) {
 				prepareResult(ctx.get(), res->detailed);
@@ -452,19 +452,19 @@ vector<SHARED_PTR<RouteSegmentResult>> RoutePlannerFrontEnd::searchRoute(
 	}
 	int indexNotFound = 0;
 	vector<SHARED_PTR<RouteSegmentPoint>> points;
-	if (!addSegment(startX, startY, ctx.get(), indexNotFound++, points, ctx->startTransportStop)) {
+	if (!addSegment(startX, startY, ctx.get(), indexNotFound++, points, ctx->startTransportStop, false)) {
 		return vector<SHARED_PTR<RouteSegmentResult>>();
 	}
 	if (!intermediatesX.empty()) {
 		for (int i = 0; i < intermediatesX.size(); i++) {
 			int x31 = intermediatesX[i];
 			int y31 = intermediatesY[i];
-			if (!addSegment(x31, y31, ctx.get(), indexNotFound++, points, false)) {
+			if (!addSegment(x31, y31, ctx.get(), indexNotFound++, points, false, true)) {
 				return vector<SHARED_PTR<RouteSegmentResult>>();
 			}
 		}
 	}
-	if (!addSegment(endX, endY, ctx.get(), indexNotFound++, points, ctx->targetTransportStop)) {
+	if (!addSegment(endX, endY, ctx.get(), indexNotFound++, points, ctx->targetTransportStop, true)) {
 		return vector<SHARED_PTR<RouteSegmentResult>>();
 	}
 	auto res = searchRoute(ctx.get(), points, routeDirection); // iOS (interpoints)
@@ -485,7 +485,7 @@ bool RoutePlannerFrontEnd::needRequestPrivateAccessRouting(RoutingContext* ctx, 
 		for (int i = 0; i < targetsX.size(); i++) {
 			int x31 = targetsX[i];
 			int y31 = targetsY[i];
-			SHARED_PTR<RouteSegmentPoint> rp = findRouteSegment(x31, y31, ctx);
+			SHARED_PTR<RouteSegmentPoint> rp = findRouteSegment(x31, y31, ctx, false, -1, 0, true);
 			if (rp && rp->road) {
 				if (rp->road->hasPrivateAccess(ctx->config->router->getProfile())) {
 					res = true;
@@ -556,11 +556,12 @@ std::vector<SHARED_PTR<GpxPoint>> RoutePlannerFrontEnd::generateGpxPoints(SHARED
 	return gpxPoints;
 }
 
-HHNetworkRouteRes * RoutePlannerFrontEnd::calculateHHRoute(HHRoutePlanner & routePlanner, RoutingContext* ctx, int startX, int startY, int endX, int endY, double dir)
+HHNetworkRouteRes * RoutePlannerFrontEnd::calculateHHRoute(HHRoutePlanner & routePlanner, RoutingContext* ctx, int startX, int startY, int endX, int endY, double dir, bool intermediateStart)
 {
 	try {
 		auto cfg = routePlanner.prepareDefaultRoutingConfig(HH_ROUTING_CONFIG);
 		cfg->INITIAL_DIRECTION = dir;
+		cfg->INTERMEDIATE_START = intermediateStart;
 		HHNetworkRouteRes * res = routePlanner.runRouting(startX, startY, endX, endY, cfg); // HH-cpp
 		if (res != nullptr && res->error == "") {
 			if (res->error == "") {
@@ -625,7 +626,7 @@ vector<SHARED_PTR<RouteSegmentResult>> RoutePlannerFrontEnd::searchHHRoute(Routi
 			int sy = i == 0 ? ctx->startY : targetsY.at(i - 1);
 			int ex = targetsX.at(i);
 			int ey = targetsY.at(i);
-			HHNetworkRouteRes* res = calculateHHRoute(routePlanner, ctx, sx, sy, ex, ey, dir);
+			HHNetworkRouteRes* res = calculateHHRoute(routePlanner, ctx, sx, sy, ex, ey, dir, i > 0);
 			ctx->config->penaltyForReverseDirection = initialPenalty;
 			if (res && !intermediatesEmpty) {
 				// makePrecise must be called inside native interpoints cycle
