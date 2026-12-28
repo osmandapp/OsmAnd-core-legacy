@@ -978,7 +978,7 @@ SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* c
 }
 
 SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* ctx, bool transportStop, int64_t roadId,
-											   int segmentInd) {
+											   int segmentInd, bool destination) {
 	if (ctx->progress) {
 		ctx->progress->timeToFindInitialSegments.Start();
 	}
@@ -1012,8 +1012,8 @@ SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* c
 			if (road) {
 				if (!transportStop) {
 					float prio = ctx->config->router->defineDestinationPriority(road->road);
-					if (ctx->isFinishPoint(px, py)) {
-						prio *= ctx->config->router->defineFinishPriority(road->road);
+					if (!destination && prio > 0) {
+						prio = 1;
 					}
 					if (prio > 0) {
 						road->dist = (road->dist + GPS_POSSIBLE_ERROR * GPS_POSSIBLE_ERROR) / (prio * prio);
@@ -1253,12 +1253,9 @@ vector<SHARED_PTR<RouteSegmentResult>> searchRouteInternal(RoutingContext* ctx, 
 		// OsmAnd::LogPrintf(OsmAnd::LogSeverityLevel::Info, "Start point was found %lld [Native]", start->road->id /
 		// 64);
 	}
-	if (ctx->targetRoadId <= 0) {
-		ctx->setFinishPoint(ctx->targetX, ctx->targetY);
-	}
 	SHARED_PTR<RouteSegmentPoint> end =
 		findRouteSegment(ctx->targetX, ctx->targetY, ctx, ctx->publicTransport && ctx->targetTransportStop,
-						ctx->targetRoadId, ctx->targetSegmentInd);
+						ctx->targetRoadId, ctx->targetSegmentInd, true);
 	if (end.get() == NULL) {
 		if (ctx->progress.get()) {
 			ctx->progress->setSegmentNotFound(1);

@@ -67,7 +67,7 @@ public:
     void makeSegmentPointPrecise(RoutingContext* ctx, SHARED_PTR<RouteSegmentResult>& routeSegmentResult, double lat, double lon, bool st);
 
 private:
-    HHNetworkRouteRes* calculateHHRoute(HHRoutePlanner & routePlanner, RoutingContext* ctx, int startX, int startY, int endX, int endY, double dir);
+    HHNetworkRouteRes* calculateHHRoute(HHRoutePlanner & routePlanner, RoutingContext* ctx, int startX, int startY, int endX, int endY, double dir, bool intermediateStart);
 };
 
 #endif /*_OSMAND_ROUTE_PLANNER_FRONT_END_H*/
