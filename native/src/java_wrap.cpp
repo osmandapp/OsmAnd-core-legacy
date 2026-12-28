@@ -664,6 +664,7 @@ jfieldID jfield_GeneralRouter_hhNativeFilter = NULL;
 jfieldID jfield_GeneralRouter_hhNativeParameterValues = NULL;
 jmethodID jmethod_GeneralRouter_getParameters = NULL;
 jmethodID jmethod_GeneralRouter_getImpassableRoadIds = NULL;
+jmethodID jmethod_GeneralRouter_getImpassableRoadPoints = NULL;
 
 jclass jclass_Map = NULL;
 jmethodID jmethod_Map_entrySet = NULL;
@@ -1153,6 +1154,10 @@ void loadJniRenderingContext(JNIEnv* env) {
 	jfield_GeneralRouter_hhNativeParameterValues = getFid(env, jclass_GeneralRouter, "hhNativeParameterValues", "[Ljava/lang/String;");
 	jmethod_GeneralRouter_getParameters = env->GetMethodID(jclass_GeneralRouter, "getParameters", "()Ljava/util/Map;");
 	jmethod_GeneralRouter_getImpassableRoadIds = env->GetMethodID(jclass_GeneralRouter, "getImpassableRoadIds", "()[J");
+	jmethod_GeneralRouter_getImpassableRoadPoints = env->GetMethodID(jclass_GeneralRouter, "getImpassableRoadPoints", "()[J");
+	if (jmethod_GeneralRouter_getImpassableRoadPoints == NULL) {
+		env->ExceptionClear(); // older Java part
+	}
 
 	jclass_Map = findGlobalClass(env, "java/util/Map");
 	jmethod_Map_entrySet = env->GetMethodID(jclass_Map, "entrySet", "()Ljava/util/Set;");
@@ -1981,6 +1986,21 @@ void parseRouteConfiguration(JNIEnv* ienv, SHARED_PTR<RoutingConfiguration> rCon
 			rConfig->router->impassableRoadIds.insert(iRi[i]);
 		}
 		ienv->ReleaseLongArrayElements(impassableRoadIds, (jlong*)iRi, 0);
+	}
+	if (jmethod_GeneralRouter_getImpassableRoadPoints != NULL) {
+		// pairs of road id and point (x31 << 32 | y31)
+		jlongArray impassableRoadPoints =
+			(jlongArray)ienv->CallObjectMethod(router, jmethod_GeneralRouter_getImpassableRoadPoints);
+		if (impassableRoadPoints != NULL) {
+			jlong* values = ienv->GetLongArrayElements(impassableRoadPoints, NULL);
+			for (int i = 0; i + 1 < ienv->GetArrayLength(impassableRoadPoints); i += 2) {
+				rConfig->router->impassableRoadPoints[values[i]].push_back(
+					std::make_pair((int)(values[i + 1] >> 32), (int)(values[i + 1] & 0xffffffff)));
+				rConfig->router->impassableRoadIds.erase(values[i]);
+			}
+			ienv->ReleaseLongArrayElements(impassableRoadPoints, values, JNI_ABORT);
+		}
+		ienv->DeleteLocalRef(impassableRoadPoints);
 	}
 
 	SkIRect rect = SkIRect::MakeLTRB(0, 0, INT_MAX, INT_MAX);

@@ -730,7 +730,8 @@ UNORDERED_map<int64_t, NetworkDBPoint *> HHRoutePlanner::initStart(const SHARED_
 				} else {
 					float obstacle = hctx->rctx->config->router->defineRoutingObstacle(
 						o->getRoad(), o->getSegmentStart(), o->getSegmentStart() > o->getSegmentEnd());
-					if (obstacle < 0) {
+					if (obstacle < 0 || hctx->rctx->config->router->isImpassableSegment(
+							o->getRoad(), o->getSegmentStart(), o->getSegmentEnd())) {
 						continue;
 					}
 					o->distanceFromStart += calcRoutingSegmentTimeOnlyDist(hctx->rctx->config->router, o, reverse) / 2 + obstacle;

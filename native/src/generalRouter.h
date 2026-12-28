@@ -429,6 +429,7 @@ class GeneralRouter {
 	double maxSpeed;
 	double maxVehicleSpeed;
 	UNORDERED(set)<int64_t> impassableRoadIds;
+	UNORDERED(map)<int64_t, std::vector<std::pair<int, int>>> impassableRoadPoints;
 	bool shortestRoute;
 	bool allowPrivate;
 	bool checkAllowPrivateNeeded;
@@ -551,6 +552,8 @@ class GeneralRouter {
 	 * return delay in seconds (0 no obstacles)
 	 */
 	double defineRoutingObstacle(const SHARED_PTR<RouteDataObject>& road, uint point, bool isBackwardDir);
+
+	bool isImpassableSegment(const SHARED_PTR<RouteDataObject>& road, int segStart, int segEnd);
 
 	/**
 	 * return routing speed in m/s for vehicle for specified road

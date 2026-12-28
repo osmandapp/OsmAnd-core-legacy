@@ -623,6 +623,9 @@ double calculateRouteSegmentTime(RoutingContext* ctx, bool reverseWaySearch, SHA
 	short segmentInd = reverseWaySearch ? segment->getSegmentStart() : segment->getSegmentEnd();
 	short prevSegmentInd = !reverseWaySearch ? segment->getSegmentStart() : segment->getSegmentEnd();
 
+	if (ctx->config->router->isImpassableSegment(road, segment->getSegmentStart(), segment->getSegmentEnd())) {
+		return -1;
+	}
 	// calculate point and try to load neighbor ways if they are not loaded
 	double distTimeOnRoadToPass = calcRoutingSegmentTimeOnlyDist(ctx->config->router, segment, reverseWaySearch);
 	// calculate possible obstacle plus time
