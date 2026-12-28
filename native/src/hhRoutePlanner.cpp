@@ -529,13 +529,13 @@ void HHRoutePlanner::findFirstLastSegments(const SHARED_PTR<HHRoutingContext> & 
 	int startReiterate = -1, endReiterate = -1;
 	bool found = false;
 	hctx->rctx->progress->hhIterationProgress(0.00); // %
-	SHARED_PTR<RouteSegmentPoint> startPnt = findRouteSegment(startX, startY, hctx->rctx, false);
+	SHARED_PTR<RouteSegmentPoint> startPnt = findRouteSegment(startX, startY, hctx->rctx, false, -1, 0, hctx->config->INTERMEDIATE_START);
 	if (startPnt == nullptr) {
 		OsmAnd::LogPrintf(OsmAnd::LogSeverityLevel::Warning, "Start point was not found (hhRoutePlanner) [Native]");
 		return;
 	}
 	hctx->rctx->progress->hhIterationProgress(0.25); // %
-	SHARED_PTR<RouteSegmentPoint> endPnt = findRouteSegment(endX, endY, hctx->rctx, false);
+	SHARED_PTR<RouteSegmentPoint> endPnt = findRouteSegment(endX, endY, hctx->rctx, false, -1, 0, true, hctx->config->FINISH_ADDRESS);
 	if (endPnt == nullptr) {
 		OsmAnd::LogPrintf(OsmAnd::LogSeverityLevel::Warning, "End point was not found (hhRoutePlanner) [Native]");
 		return;

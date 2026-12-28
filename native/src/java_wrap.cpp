@@ -541,6 +541,7 @@ jfieldID jfield_RoutingContext_intermediatesY = NULL;
 jfieldID jfield_RoutingContext_targetRoadId = NULL;
 jfieldID jfield_RoutingContext_targetSegmentInd = NULL;
 jfieldID jfield_RoutingContext_targetTransportStop = NULL;
+jfieldID jfield_RoutingContext_finishAddress = NULL;
 jfieldID jfield_RoutingContext_publicTransport = NULL;
 jfieldID jfield_RoutingContext_config = NULL;
 jfieldID jfield_RoutingContext_precalculatedRouteDirection = NULL;
@@ -976,6 +977,7 @@ void loadJniRenderingContext(JNIEnv* env) {
 	jfield_RoutingContext_targetRoadId = getFid(env, jclass_RoutingContext, "targetRoadId", "J");
 	jfield_RoutingContext_targetSegmentInd = getFid(env, jclass_RoutingContext, "targetSegmentInd", "I");
 	jfield_RoutingContext_targetTransportStop = getFid(env, jclass_RoutingContext, "targetTransportStop", "Z");
+	jfield_RoutingContext_finishAddress = getFid(env, jclass_RoutingContext, "finishAddress", "Ljava/lang/String;");
 	jfield_RoutingContext_publicTransport = getFid(env, jclass_RoutingContext, "publicTransport", "Z");
 	jfield_RoutingContext_nativeRoutingContext = getFid(env, jclass_RoutingContext, "nativeRoutingContext", "J");
 	jfield_RoutingContext_keepNativeRoutingContext =
@@ -2083,6 +2085,14 @@ RoutingContext* getRoutingContext(JNIEnv* ienv, jobject jCtx, jfloat initDirecti
 	jint value = ienv->CallIntMethod(calculationMode, getOrdinalValueMethod);
 	c->calculationMode = (RouteCalculationMode)(value);
 	c->targetTransportStop = ienv->GetBooleanField(jCtx, jfield_RoutingContext_targetTransportStop);
+	jstring finishAddress = (jstring)ienv->GetObjectField(jCtx, jfield_RoutingContext_finishAddress);
+	c->finishAddress.clear();
+	if (finishAddress) {
+		const char* utf = ienv->GetStringUTFChars(finishAddress, nullptr);
+		c->finishAddress = utf;
+		ienv->ReleaseStringUTFChars(finishAddress, utf);
+		ienv->DeleteLocalRef(finishAddress);
+	}
 
 	jobjectArray jRegionsArray = (jobjectArray)
 		ienv->GetObjectField(jCtx, jfield_RoutingContext_regionsCoveringStartAndTargets);
