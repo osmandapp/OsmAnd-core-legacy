@@ -574,6 +574,10 @@ double GeneralRouter::defineDestinationPriority(const SHARED_PTR<RouteDataObject
 	return evaluateCache(RouteDataObjectAttribute::DESTINATION_PRIORITIES, road, 1.);
 }
 
+double GeneralRouter::defineFinishPriority(const SHARED_PTR<RouteDataObject>& road) {
+	return evaluateCache(RouteDataObjectAttribute::FINISH_PRIORITIES, road, 1.);
+}
+
 double GeneralRouter::getDefaultSpeed() {
 	return defaultSpeed;
 }

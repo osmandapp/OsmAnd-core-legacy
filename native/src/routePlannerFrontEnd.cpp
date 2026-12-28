@@ -359,6 +359,7 @@ vector<SHARED_PTR<RouteSegmentResult>> RoutePlannerFrontEnd::searchRoute(
 	targetsX.push_back(endX);
 	targetsY.push_back(endY);
     
+	ctx->setFinishPoint(endX, endY);
 	if (needRequestPrivateAccessRouting(ctx.get(), targetsX, targetsY)) {
 		ctx->progress->requestPrivateAccessRouting = true;
 	}
@@ -612,6 +613,7 @@ vector<SHARED_PTR<RouteSegmentResult>> RoutePlannerFrontEnd::searchHHRoute(Routi
 		}
 		targetsX.push_back(ctx->targetX);
 		targetsY.push_back(ctx->targetY);
+		ctx->setFinishPoint(ctx->targetX, ctx->targetY);
 		HHRoutePlanner routePlanner(ctx);
 		HHNetworkRouteRes * r = nullptr;
 		double dir = ctx->config->initialDirection ;

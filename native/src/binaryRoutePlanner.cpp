@@ -1012,6 +1012,9 @@ SHARED_PTR<RouteSegmentPoint> findRouteSegment(int px, int py, RoutingContext* c
 			if (road) {
 				if (!transportStop) {
 					float prio = ctx->config->router->defineDestinationPriority(road->road);
+					if (ctx->isFinishPoint(px, py)) {
+						prio *= ctx->config->router->defineFinishPriority(road->road);
+					}
 					if (prio > 0) {
 						road->dist = (road->dist + GPS_POSSIBLE_ERROR * GPS_POSSIBLE_ERROR) / (prio * prio);
 						list.push_back(road);
@@ -1249,6 +1252,9 @@ vector<SHARED_PTR<RouteSegmentResult>> searchRouteInternal(RoutingContext* ctx, 
 	} else {
 		// OsmAnd::LogPrintf(OsmAnd::LogSeverityLevel::Info, "Start point was found %lld [Native]", start->road->id /
 		// 64);
+	}
+	if (ctx->targetRoadId <= 0) {
+		ctx->setFinishPoint(ctx->targetX, ctx->targetY);
 	}
 	SHARED_PTR<RouteSegmentPoint> end =
 		findRouteSegment(ctx->targetX, ctx->targetY, ctx, ctx->publicTransport && ctx->targetTransportStop,

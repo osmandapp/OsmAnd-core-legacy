@@ -57,9 +57,10 @@ enum class RouteDataObjectAttribute : unsigned int {
 	PENALTY_TRANSITION = 7,		  // "penalty_transition"
 	OBSTACLE_SRTM_ALT_SPEED = 8,  // "obstacle_srtm_alt_speed"
 	AREA = 9,					  // "area"
+	FINISH_PRIORITIES = 10,		  // "finish_priority"
 
 	UNDEFINED = 100000,
-	COUNT = 10
+	COUNT = 11
 };
 
 static RouteDataObjectAttribute parseRouteDataObjectAttribute(string attr, RouteDataObjectAttribute def) {
@@ -83,6 +84,8 @@ static RouteDataObjectAttribute parseRouteDataObjectAttribute(string attr, Route
 		return RouteDataObjectAttribute::OBSTACLE_SRTM_ALT_SPEED;
 	} else if ("area" == to_lowercase(attr)) {
 		return RouteDataObjectAttribute::AREA;
+	} else if ("finish_priority" == to_lowercase(attr)) {
+		return RouteDataObjectAttribute::FINISH_PRIORITIES;
 	} else {
 		return def;
 	}
@@ -576,6 +579,8 @@ class GeneralRouter {
 	 * define destination priority
 	 */
 	double defineDestinationPriority(const SHARED_PTR<RouteDataObject>& road);
+
+	double defineFinishPriority(const SHARED_PTR<RouteDataObject>& road);
 
 	/**
 	 * Used for A* routing to calculate g(x)
