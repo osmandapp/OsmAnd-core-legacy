@@ -542,6 +542,38 @@ double GeneralRouter::defineHeightObstacle(const SHARED_PTR<RouteDataObject>& ro
 	return sum;
 }
 
+static int getNearestSegment(const SHARED_PTR<RouteDataObject>& road, int x31, int y31) {
+	int nearest = -1;
+	double minDist = std::numeric_limits<double>::max();
+	for (int i = 1; i < (int)road->pointsX.size(); i++) {
+		std::pair<int, int> p = getProjectionPoint(x31, y31, road->pointsX[i - 1], road->pointsY[i - 1],
+												   road->pointsX[i], road->pointsY[i]);
+		double dist = squareRootDist31(p.first, p.second, x31, y31);
+		if (dist < minDist) {
+			minDist = dist;
+			nearest = i - 1;
+		}
+	}
+	return nearest;
+}
+
+bool GeneralRouter::isImpassableSegment(const SHARED_PTR<RouteDataObject>& road, int segStart, int segEnd) {
+	if (impassableRoadPoints.empty()) {
+		return false;
+	}
+	const auto it = impassableRoadPoints.find(road->id);
+	if (it == impassableRoadPoints.end()) {
+		return false;
+	}
+	int segment = std::min(segStart, segEnd);
+	for (const auto& p : it->second) {
+		if (getNearestSegment(road, p.first, p.second) == segment) {
+			return true;
+		}
+	}
+	return false;
+}
+
 double GeneralRouter::defineRoutingObstacle(const SHARED_PTR<RouteDataObject>& road, uint point, bool isBackwardDir) {
 	if (road->pointTypes.size() > point && road->pointTypes[point].size() > 0) {
 		return evaluateCache(RouteDataObjectAttribute::ROUTING_OBSTACLES, road->region, road->pointTypes[point], 0, isBackwardDir, true);
