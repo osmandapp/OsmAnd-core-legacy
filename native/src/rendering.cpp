@@ -1096,7 +1096,8 @@ void drawPoint(MapDataObjectPrimitive* objPrimitive, RenderingRuleSearchRequest*
 		ico->shield = shield;
 		ico->shiftPy = req->getFloatPropertyValue(req->props()->R_ICON_SHIFT_PY, 0);
 		ico->shiftPx = req->getFloatPropertyValue(req->props()->R_ICON_SHIFT_PX, 0);
-		ico->iconSize = getDensityValue(rc, req, req->props()->R_ICON_VISIBLE_SIZE, -1);
+		ico->iconSize = req->getFloatPropertyValue(req->props()->R_ICON_VISIBLE_SIZE, 0) / rc->getScreenDensityRatio() +
+						req->getIntPropertyValue(req->props()->R_ICON_VISIBLE_SIZE, -1);
 		ico->order = req->getIntPropertyValue(req->props()->R_ICON_ORDER, 100);
 		ico->intersectionSizeFactor = req->getFloatPropertyValue(req->props()->R_INTERSECTION_SIZE_FACTOR, 1);
 		ico->intersectionMargin = getDensityValue(rc, req, req->props()->R_INTERSECTION_MARGIN);
